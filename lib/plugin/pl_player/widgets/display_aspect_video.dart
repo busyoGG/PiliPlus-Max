@@ -1,19 +1,14 @@
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/video_texture.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-/// Sizes [SimpleVideo] by the media's real display aspect ratio instead of the
-/// surface [VideoController.rect].
-///
-/// The SurfaceTexture size callback can be dropped (stale epoch/generation),
-/// which leaves [VideoController.rect] at the previous video's resolution.
-/// [SimpleVideo] then renders the frame into that stale box and a portrait
-/// video ends up squeezed into a landscape one. Forcing the box aspect from
-/// [Player.stream.size] (already rotation-corrected, equal to the buffer size)
-/// keeps the pixels untouched and only fixes the box.
+/// Sizes the texture by the media's rotation-corrected display dimensions.
+/// The consumer must be mounted before rect's first-frame acknowledgement;
+/// otherwise Surface buffers can stall while the UI waits for that same frame.
 class DisplayAspectVideo extends StatefulWidget {
   const DisplayAspectVideo({
     required this.controller,
@@ -94,13 +89,18 @@ class _DisplayAspectVideoState extends State<DisplayAspectVideo> {
 
   @override
   Widget build(BuildContext context) {
-    return SimpleVideo(
-      controller: widget.controller,
-      fill: widget.fill,
-      aspectRatio: resolveVideoBoxAspect(
-        widget.fit,
-        _sourceWidth,
-        _sourceHeight,
+    final aspect = resolveVideoBoxAspect(
+      widget.fit,
+      _sourceWidth,
+      _sourceHeight,
+    );
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    return SizedBox(
+      width: _sourceHeight > 0 ? _sourceHeight / pixelRatio * (aspect ?? 1) : 1,
+      height: _sourceHeight > 0 ? _sourceHeight / pixelRatio : 1,
+      child: ColoredBox(
+        color: widget.fill,
+        child: VideoTexture(id: widget.controller.id),
       ),
     );
   }

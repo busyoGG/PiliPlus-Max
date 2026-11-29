@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -63,11 +65,25 @@ abstract final class MpvUtils {
     options.removeWhere((key, _) => custom.containsKey(key));
   }
 
+  // AndroidVideoController owns GPU activation after sizing and binding wid.
+  // Reapplying vo=gpu can activate output before a sized Surface is bound.
+  static Map<String, String> nativePlayerOptions(
+    Map<String, String> options, {
+    required bool android,
+  }) => {
+    for (final entry in options.entries)
+      if (!(android && entry.key == 'vo' && entry.value == 'gpu'))
+        entry.key: entry.value,
+  };
+
   /// media_kit 与 PiliPlus 在 mpv_initialize 之后还会写入一批属性。
   /// 再应用一次用户值，使重复项最终以用户设置为准；启动期专用选项
   /// 已经通过 PlayerConfiguration.options 在初始化前应用。
   static void applyRuntimeOverrides(NativePlayer player) {
-    for (final entry in customOptions.entries) {
+    for (final entry in nativePlayerOptions(
+      customOptions,
+      android: Platform.isAndroid,
+    ).entries) {
       player.setProperty(entry.key, entry.value);
     }
   }

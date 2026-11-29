@@ -1262,6 +1262,17 @@ ValueChanged<bool>? onDanmakuMergeSettingsChanged;
       final target = player ?? gate?.player ?? _videoPlayerController;
       final state = target?.state;
       final properties = <String, String>{};
+      const videoProperties = [
+        'vid',
+        'video-codec',
+        'video-dec-params',
+        'video-params',
+        'video-out-params',
+        'hwdec-current',
+        'vo',
+        'wid',
+        'android-surface-size',
+      ];
       // Read native properties only at decision points, not for every trace.
       final snapshot = const {
         'open.after',
@@ -1278,7 +1289,7 @@ ValueChanged<bool>? onDanmakuMergeSettingsChanged;
         'play.native.after',
       }.contains(event);
       if (target != null && snapshot) {
-        for (final name in const [
+        for (final name in [
           'pause',
           'paused-for-cache',
           'core-idle',
@@ -1289,6 +1300,7 @@ ValueChanged<bool>? onDanmakuMergeSettingsChanged;
           'demuxer-cache-duration',
           'cache-buffering-state',
           'seeking',
+          if (StartupLog.enabled) ...videoProperties,
         ]) {
           try {
             properties[name] = target.getProperty(name);
@@ -1353,7 +1365,13 @@ ValueChanged<bool>? onDanmakuMergeSettingsChanged;
           'gateRequired': _shouldGateInitialPlay,
           'fallbackAttempted': gate.fallbackReleaseAttempted,
         },
-        'mpv': properties,
+        'mpv': {
+          for (final entry in properties.entries)
+            if (!videoProperties.contains(entry.key)) entry.key: entry.value,
+        },
+        if (StartupLog.enabled)
+          for (final name in videoProperties)
+            if (properties.containsKey(name)) 'mpv.$name': properties[name],
         if (event == 'play.request' || event == 'pause.request')
           'callers': StartupLog.callers(),
         ...details,
@@ -2075,7 +2093,10 @@ ValueChanged<bool>? onDanmakuMergeSettingsChanged;
     final player = await Player.create(
       configuration: PlayerConfiguration(
         logLevel: MpvUtils.logLevel,
-        options: options,
+        options: MpvUtils.nativePlayerOptions(
+          options,
+          android: Platform.isAndroid,
+        ),
       ),
     );
     final initializationLogSubscription =

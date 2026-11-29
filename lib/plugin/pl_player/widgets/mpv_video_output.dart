@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/video_texture.dart';
 import 'package:PiliPlus/utils/mpv_utils.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -411,9 +411,8 @@ class _MpvVideoOutputState extends State<MpvVideoOutput> {
             final texture = SizedBox(
               width: outputWidth,
               height: outputHeight,
-              child: SimpleVideo(
-                controller: widget.controller,
-                fill: widget.fill,
+              child: VideoTexture(
+                id: widget.controller.id,
                 filterQuality: FilterQuality.none,
               ),
             );
