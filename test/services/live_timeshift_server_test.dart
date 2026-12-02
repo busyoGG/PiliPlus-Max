@@ -18,6 +18,7 @@ class _FakeCdn {
   final heldResponses = <HttpResponse>[];
   final heldRequest = Completer<void>();
   final List<String> timeshiftParams = [];
+  final segmentTimeshifts = <int, List<String>>{};
   HttpServer? _server;
 
   String get base => 'http://127.0.0.1:${_server!.port}';
@@ -66,7 +67,9 @@ class _FakeCdn {
           if (!heldRequest.isCompleted) heldRequest.complete();
           return;
         }
-        timeshiftParams.add(request.uri.queryParameters['tmshift'] ?? '');
+        final timeshift = request.uri.queryParameters['tmshift'] ?? '';
+        timeshiftParams.add(timeshift);
+        if (seq != null) (segmentTimeshifts[seq] ??= []).add(timeshift);
         if (seq == null || seq > liveSeq || seq < liveSeq - 4000) {
           response.statusCode = HttpStatus.notFound;
         } else {
@@ -252,7 +255,9 @@ void main() {
       );
       expect(status, 200);
       expect(bytes.length, 2048);
-      expect(cdn.timeshiftParams.last, '3');
+      // Retention probes run concurrently; assert the requested segment rather
+      // than whichever unrelated background probe happened to arrive last.
+      expect(cdn.segmentTimeshifts[target], contains('3'));
     });
 
     test('超过直播进度的分片返回 404', () async {

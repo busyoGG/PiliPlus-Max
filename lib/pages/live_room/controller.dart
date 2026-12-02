@@ -1,9 +1,19 @@
 import 'dart:async' show Timer, StreamSubscription, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io' show Platform;
+import 'dart:io' show File, FileMode, Directory;
+
+import 'package:path_provider/path_provider.dart';
+import 'package:PiliPlus/models_new/live/live_pk_battle/pk_battle_info.dart';
+import 'package:PiliPlus/services/live_timeshift_start.dart';
+import 'package:PiliPlus/services/live_timeshift_server.dart';
+import 'package:PiliPlus/services/live_timeshift_sources.dart';
+
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
+import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -13,109 +23,88 @@ import 'package:PiliPlus/models/model_owner.dart';
 import 'package:PiliPlus/models_new/live/live_danmaku/danmaku_msg.dart';
 import 'package:PiliPlus/models_new/live/live_danmaku/live_emote.dart';
 import 'package:PiliPlus/models_new/live/live_dm_info/data.dart';
+import 'package:PiliPlus/models_new/live/live_info_by_user/medal.dart';
 import 'package:PiliPlus/models_new/live/live_medal_wall/uinfo_medal.dart';
 import 'package:PiliPlus/models_new/live/live_room_info_h5/data.dart';
 import 'package:PiliPlus/models_new/live/live_room_play_info/codec.dart';
 import 'package:PiliPlus/models_new/live/live_room_play_info/stream.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
+import 'package:PiliPlus/models_new/live/live_trace/data.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
+import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:PiliPlus/pages/live_room/send_danmaku/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
-import 'package:PiliPlus/services/live_timeshift_start.dart';
-import 'package:PiliPlus/services/live_timeshift_server.dart';
-import 'package:PiliPlus/services/live_timeshift_sources.dart';
+import 'package:PiliPlus/services/logger.dart' show logger;
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/tcp/live.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/extension/rx_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
+import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kReleaseMode;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:PiliPlus/models_new/live/live_pk_battle/pk_battle_info.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
-class LiveRoomController extends GetxController {
-  void updateBlockRules(Object keywords, Object uids) {}
+part 'package:PiliPlus/pages/live_room/controller_mixin/block.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/data.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/dm.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/dm_stream.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/dm_trim.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/like.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/medal.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/sc.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/size.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/time.dart';
+part 'package:PiliPlus/pages/live_room/controller_mixin/trace.dart';
+
+const int _kMaxChatCount = 500;
+const int _kTrimCount = _kMaxChatCount + 50;
+const int _kSafeTrimIndex = 200;
+
+class LiveRoomController extends GetxController
+    with
+        _LiveDataMixin,
+        _LiveSCMixin,
+        _LiveTimeMixin,
+        _LiveTraceMixin,
+        _LiveMedalMixin,
+        _LiveBlockMixin,
+        _LiveDMMixin,
+        _LiveDMTrimMixin,
+        _LiveDMStreamMixin,
+        _LiveSizeMixin,
+        _LiveLikeMixin {
   LiveRoomController(this.heroTag);
   final String heroTag;
 
+  @override
   int roomId = Get.arguments;
-  int? ruid;
-  DanmakuController<DanmakuExtra>? danmakuController;
-  final plPlayerController = PlPlayerController.getInstance(
-    isLive: true,
-  );
+  @override
+  final plPlayerController = PlPlayerController.getInstance(isLive: true);
 
-  final isLoaded = false.obs;
-  final roomInfoH5 = Rxn<RoomInfoH5Data>();
-
-  /// 赛事分区直播间，显示额外的「赛程」入口。
   final RxBool isEsportsRoom = false.obs;
-
-  final liveTime = Rxn<int>();
-  Timer? liveTimeTimer;
-
-  void startLiveTimer() {
-    if (liveTime.value != null) {
-      liveTimeTimer ??= Timer.periodic(
-        const Duration(minutes: 5),
-        (_) => liveTime.refresh(),
-      );
-    }
-  }
-
-  void cancelLiveTimer() {
-    liveTimeTimer?.cancel();
-    liveTimeTimer = null;
-  }
-
-  Widget get timeWidget => Obx(() {
-    final liveTime = this.liveTime.value;
-    String text = '';
-    if (liveTime != null) {
-      final duration = DurationUtils.formatDurationBetween(
-        liveTime * 1000,
-        DateTime.now().millisecondsSinceEpoch,
-      );
-      text += duration.isEmpty ? '刚刚开播' : '开播$duration';
-    }
-    if (text.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 12,
-        color: Colors.white,
-      ),
-    );
-  });
-
-  // dm
-  LiveDmInfoData? dmInfo;
-  List<RichTextItem>? savedDanmaku;
-  int builtLength = 0;
-  final messages = <dynamic>[].obs;
-
-  /// PK 对方主播信息，PK 结束后清空。
   final pkBattles = Rx<List<PkBattleInfo>>(<PkBattleInfo>[]);
 
   /// 兼容旧调用：第一个连线对象。
@@ -127,86 +116,31 @@ class LiveRoomController extends GetxController {
   /// 官方接口轮询：不依赖弹幕推送也能拿到 PK / 多人连麦名单。
   Timer? _pkPollTimer;
 
-  bool get shouldRefresh => builtLength != messages.length;
-  late final fsSC = Rxn<SuperChatItem>();
-  late final RxList<SuperChatItem> superChatMsg = <SuperChatItem>[].obs;
-  final disableAutoScroll = false.obs;
-  bool autoScroll = true;
-  LiveMessageStream? _msgStream;
-  late final ScrollController scrollController;
-  late final RxInt pageIndex = 0.obs;
-  PageController? pageController;
-
-  int? currentQn = PlatformUtils.isMobile ? null : Pref.liveQuality;
-  final currentQnDesc = ''.obs;
-  final RxBool isPortrait = false.obs;
-  late List<({int code, String desc})> acceptQnList = [];
-
-  late final bool isLogin;
-  late final int mid;
-
-  String? videoUrl;
-  bool? isPlaying;
-  late bool isFullScreen = false;
-
-  final superChatType = Pref.superChatType;
-  late final showSuperChat = superChatType != SuperChatType.disable;
-
-  final headerKey = GlobalKey<TimeBatteryMixin>();
-
-  final RxString title = ''.obs;
-
-  final RxnString onlineCount = RxnString();
-
-  final RxnString watchedShow = RxnString();
-  Widget get watchedWidget => Obx(() {
-    if (watchedShow.value case final watchedShow?) {
-      return Text(
-        watchedShow,
-        style: const TextStyle(
-          fontSize: 12,
-          color: Colors.white,
-        ),
-      );
-    }
-    return const SizedBox.shrink();
-  });
-
-  StreamSubscription? _sizeSub;
-
-  void _onSizeChanged((int, int) value) {
-    final isVertical = value.$2 > value.$1;
-    isPortrait.value = isVertical;
-    plPlayerController.isVertical = isVertical;
+  void startService({bool startDM = true}) {
+    _startPkPoll();
+    _startLiveTimeTimer();
+    _startLiveTraceTimer();
+    if (startDM) startLiveMsgStream();
   }
 
-  void _startSizeSub() {
-    if (isPortrait.value) return;
-    _stopSizeSub();
-    _sizeSub = plPlayerController.videoPlayerController?.stream.size.listen(
-      _onSizeChanged,
-    );
-  }
-
-  void _stopSizeSub() {
-    _sizeSub?.cancel();
-    _sizeSub = null;
+  void stopService({bool stopDM = true}) {
+    _pkPollTimer?.cancel();
+    _pkPollTimer = null;
+    _stopLiveTimeTimer();
+    _stopLiveTraceTimer();
+    if (stopDM) stopLiveMsgStream();
   }
 
   @override
   void onInit() {
     super.onInit();
-    scrollController = ScrollController()..addListener(listener);
-    final account = Accounts.main;
-    isLogin = account.isLogin;
-    mid = account.mid;
-    queryLiveUrl(autoFullScreenFlag: true);
-    queryLiveInfoH5();
-    if (Accounts.heartbeat.isLogin && !Pref.historyPause) {
+    _restorePkCache();
+    _startPkPoll();
+    Future.wait(
+      [queryLiveUrl(autoFullScreenFlag: true), queryLiveInfoH5()],
+    ).whenComplete(_initLiveTraceIfNeeded);
+    if (heartbeat.isLogin && !Pref.historyPause) {
       VideoHttp.roomEntryAction(roomId: roomId);
-    }
-    if (showSuperChat) {
-      pageController = PageController();
     }
   }
 
@@ -217,6 +151,8 @@ class LiveRoomController extends GetxController {
     if (videoUrl == null) {
       return null;
     }
+    plPlayerController.resolveTimeShiftSource = _resolveTimeShiftSource;
+    _watchTimeShiftPlayback();
     return plPlayerController.setDataSource(
       NetworkSource(videoSource: videoUrl!, audioSource: null),
       isLive: true,
@@ -227,21 +163,17 @@ class LiveRoomController extends GetxController {
   }
 
   Future<void> queryLiveUrl({bool autoFullScreenFlag = false}) async {
-    debugPrint('[LiveRoom] queryLiveUrl room=$roomId');
-    currentQn ??= await ConnectivityUtils.isWiFi
-        ? Pref.liveQuality
-        : Pref.liveQualityCellular;
+    currentQn.value ??= .fromCode(
+      await ConnectivityUtils.isWiFi
+          ? Pref.liveQuality
+          : Pref.liveQualityCellular,
+    );
     final res = await LiveHttp.liveRoomInfo(
       roomId: roomId,
-      qn: currentQn,
+      qn: currentQn.value!.code,
       onlyAudio: plPlayerController.onlyPlayAudio.value,
     );
-    debugPrint('[LiveRoom] playinfo res=${res.runtimeType}');
     if (res case Success(:final response)) {
-      debugPrint(
-        '[LiveRoom] liveStatus=${response.liveStatus} '
-        'formats=${response.playurlInfo?.playurl?.stream.map((s) => s.format.map((f) => f.formatName).toList()).toList()}',
-      );
       if (response.liveStatus != 1) {
         _showDialog('当前直播间未开播');
         return;
@@ -251,21 +183,31 @@ class LiveRoomController extends GetxController {
         _showDialog('无法获取播放地址');
         return;
       }
+
+      // uid
       ruid = response.uid;
+
+      // roomId
       if (response.roomId case final roomId?) {
         this.roomId = roomId;
       }
+
+      // live time
       liveTime.value = response.liveTime;
-      startLiveTimer();
+      _startLiveTimeTimer();
+
       isPortrait.value = response.isPortrait ?? false;
       stream = playurl.stream;
       _initStreamIndex();
-      await initLiveUrl(
-        streamIndex: streamIndex,
-        formatIndex: formatIndex,
-        codecIndex: codecIndex,
-        liveUrlIndex: liveUrlIndex,
-      );
+      await Future.wait([
+        ?initLiveUrl(
+          streamIndex: streamIndex,
+          formatIndex: formatIndex,
+          codecIndex: codecIndex,
+          liveUrlIndex: liveUrlIndex,
+        ),
+        if (!isLoaded.value && isMainLogin) _fetchBlockRules(),
+      ]);
       isLoaded.value = true;
     } else {
       _showDialog(res.toString());
@@ -374,27 +316,16 @@ class LiveRoomController extends GetxController {
     );
     this.liveUrlIndex = liveUrlIndex;
 
-    CodecItem codecAt(int si, int fi, int ci) => stream
-        .getOrFirst(si)
-        .format
-        .getOrFirst(fi)
-        .codec
-        .getOrFirst(ci);
+    CodecItem codecAt(int si, int fi, int ci) =>
+        stream.getOrFirst(si).format.getOrFirst(fi).codec.getOrFirst(ci);
 
     void applyItem(int si, int fi, int ci, CodecItem item) {
       this.streamIndex = si;
       this.formatIndex = fi;
       this.codecIndex = ci;
       // 以服务端返回的码率为准
-      currentQn = item.currentQn.code;
-      acceptQnList = item.acceptQn.map((e) {
-        return (
-          code: e.code,
-          desc: e.desc,
-        );
-      }).toList();
-      currentQnDesc.value =
-          LiveQuality.fromCode(currentQn!).desc;
+      currentQn.value = item.currentQn;
+      acceptQnList = item.acceptQn;
     }
 
     Future<void>? playPlainLive() {
@@ -431,7 +362,12 @@ class LiveRoomController extends GetxController {
       if (server == null) {
         return playPlainLive();
       }
-      applyItem(source.streamIndex, source.formatIndex, source.codecIndex, item);
+      applyItem(
+        source.streamIndex,
+        source.formatIndex,
+        source.codecIndex,
+        item,
+      );
       _logPlaybackState();
       videoUrl = playlistUrl;
       _applyTimeShiftTimeline(server);
@@ -606,7 +542,10 @@ class LiveRoomController extends GetxController {
       );
       return null;
     }
-    final urls = <String>{liveUrl, ..._collectFmp4Urls(stream, selected)}.toList();
+    final urls = <String>{
+      liveUrl,
+      ..._collectFmp4Urls(stream, selected),
+    }.toList();
     final previous = _timeShiftServer;
     _timeShiftServer = null;
     unawaited(previous?.dispose());
@@ -682,7 +621,10 @@ class LiveRoomController extends GetxController {
     }
     for (var i = 0; i < 6; i++) {
       if (!identical(_timeShiftServer, server)) return;
-      final res = await LiveHttp.liveRoomInfo(roomId: roomId, qn: currentQn);
+      final res = await LiveHttp.liveRoomInfo(
+        roomId: roomId,
+        qn: currentQn.value?.code,
+      );
       if (res case Success(:final response)) {
         final playurl = response.playurlInfo?.playurl;
         if (playurl == null) continue;
@@ -736,115 +678,6 @@ class LiveRoomController extends GetxController {
     );
   }
 
-  void scrollToBottom([_]) {
-    EasyThrottle.throttle(
-      'liveDm',
-      const Duration(milliseconds: 500),
-      () => WidgetsBinding.instance.addPostFrameCallback(
-        _scrollToBottom,
-      ),
-    );
-  }
-
-  void _scrollToBottom([_]) {
-    if (scrollController.hasClients) {
-      scrollController.animateTo(
-        scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.linearToEaseOut,
-      );
-    }
-  }
-
-  void handleJumpToBottom() {
-    disableAutoScroll.value = false;
-    if (shouldRefresh) {
-      messages.refresh();
-      WidgetsBinding.instance.addPostFrameCallback(_jumpToBottom);
-    } else {
-      _jumpToBottom();
-    }
-  }
-
-  void _jumpToBottom([_]) {
-    if (scrollController.hasClients) {
-      scrollController.jumpTo(scrollController.position.maxScrollExtent);
-    }
-  }
-
-  void closeLiveMsg() {
-    _msgStream?.close();
-    _msgStream = null;
-  }
-
-  @pragma('vm:notify-debugger-on-exception')
-  Future<void> prefetch() async {
-    final res = await LiveHttp.liveRoomDmPrefetch(roomId: roomId);
-    if (res case Success(:final response)) {
-      if (response != null && response.isNotEmpty) {
-        messages.addAll(response);
-        scrollToBottom();
-      }
-    } else {
-      if (kDebugMode) {
-        Utils.reportError(res.toString());
-      }
-    }
-  }
-
-  Future<void> getSuperChatMsg() async {
-    final res = await LiveHttp.superChatMsg(roomId);
-    if (res.dataOrNull?.list case final list?) {
-      superChatMsg.addAll(list);
-    }
-  }
-
-  void clearSC() {
-    superChatMsg.removeWhere((e) => e.expired);
-  }
-
-  void startLiveMsg() {
-    if (messages.isEmpty) {
-      prefetch();
-      if (showSuperChat) {
-        getSuperChatMsg();
-      }
-    }
-    if (_msgStream != null) {
-      return;
-    }
-    if (dmInfo != null) {
-      initDm(dmInfo!);
-      return;
-    }
-    LiveHttp.liveRoomGetDanmakuToken(roomId: roomId).then((res) {
-      if (res case Success(:final response)) {
-        initDm(dmInfo = response);
-      }
-    });
-  }
-
-  void listener() {
-    final userScrollDirection = scrollController.position.userScrollDirection;
-    if (userScrollDirection == .forward) {
-      disableAutoScroll.value = true;
-    } else if (userScrollDirection == .reverse) {
-      final pos = scrollController.position;
-      if (pos.maxScrollExtent - pos.pixels <= 100 && disableAutoScroll.value) {
-        disableAutoScroll.value = false;
-        refreshMsgIfNeeded();
-      }
-    }
-  }
-
-  void refreshMsgIfNeeded() {
-    if (shouldRefresh) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        messages.refresh();
-      });
-    }
-  }
-
   @override
   void onClose() {
     _stateLogger?.cancel();
@@ -862,37 +695,19 @@ class LiveRoomController extends GetxController {
       ..timeShiftDuration = null
       ..timeShiftPositionBase = Duration.zero
       ..timeShiftSeek = null;
-    _stopSizeSub();
-    closeLiveMsg();
-    cancelLikeTimer();
-    cancelLiveTimer();
-    savedDanmaku?.clear();
-    savedDanmaku = null;
-    messages.clear();
-    if (showSuperChat) {
-      superChatMsg.clear();
-      fsSC.value = null;
-    }
-    scrollController
-      ..removeListener(listener)
-      ..dispose();
-    pageController?.dispose();
-    danmakuController = null;
+    plPlayerController.resolveTimeShiftSource = null;
+    stopService();
     super.onClose();
   }
 
-  // 修改画质
-  Future<void>? changeQn(int qn) {
-    if (currentQn == qn) {
+  Future<void>? changeQn(LiveQuality qn) {
+    if (currentQn.value == qn) {
       return null;
     }
-    currentQn = qn;
-    currentQnDesc.value =
-        LiveQuality.fromCode(currentQn!).desc;
+    currentQn.value = qn;
     return queryLiveUrl();
   }
 
-  /// 房间号 -> 最近一次 PK 状态，页面重建后可直接恢复。
   static final Map<int, List<PkBattleInfo>> _pkCache =
       <int, List<PkBattleInfo>>{};
 
@@ -903,41 +718,6 @@ class LiveRoomController extends GetxController {
     }
   }
 
-  void initDm(LiveDmInfoData info) {
-    _restorePkCache();
-    _startPkPoll();
-    if (info.hostList.isNullOrEmpty) {
-      return;
-    }
-    _msgStream =
-        LiveMessageStream(
-            streamToken: info.token,
-            roomId: roomId,
-            uid: Accounts.heartbeat.mid,
-            servers: info.hostList
-                .map((host) => 'wss://${host.host}:${host.wssPort}/sub')
-                .toList(),
-          )
-          ..addEventListener(_danmakuListener)
-          ..init();
-  }
-
-  void addDm(dynamic msg, [DanmakuContentItem<DanmakuExtra>? item]) {
-    if (plPlayerController.showDanmaku) {
-      if (item != null && plPlayerController.enableShowLiveDanmaku.value) {
-        danmakuController?.addDanmaku(item);
-      }
-      if (autoScroll && !disableAutoScroll.value) {
-        messages.add(msg);
-        scrollToBottom();
-        return;
-      }
-    }
-
-    messages.addOnly(msg);
-  }
-
-  /// 诊断用：把原始 PK 消息落盘到应用外部目录，方便 adb pull。
   Future<void> _dumpPkDebug(String name, Map<String, dynamic> json) async {
     if (!_traceCmd) return;
     try {
@@ -967,8 +747,7 @@ class LiveRoomController extends GetxController {
             'uid': 3744996943465813,
             'uname': 'DebugRival',
             'room_id': 1747541484,
-            'face':
-                'https://i1.hdslb.com/bfs/face/619ef3e592e2b3f0a2b2b8b1e0a1c4b.jpg',
+            'face': 'https://i1.hdslb.com/bfs/face/619ef3e592e2b3f0a2b2b8b1e0a1c4b.jpg',
           },
         ],
       },
@@ -992,7 +771,14 @@ class LiveRoomController extends GetxController {
     );
     if (isClosed) return;
     final Object? members = data?['members'];
-    if (const bool.fromEnvironment('PILI_LIVE_CMD')) { debugPrint("PKPOLL: " + (data == null ? "null" : (members is List ? members.length.toString() : "-1"))); }
+    if (const bool.fromEnvironment('PILI_LIVE_CMD')) {
+      debugPrint(
+        "PKPOLL: " +
+            (data == null
+                ? "null"
+                : (members is List ? members.length.toString() : "-1")),
+      );
+    }
     if (data == null || members is! List || members.isEmpty) {
       return;
     }
@@ -1017,14 +803,14 @@ class LiveRoomController extends GetxController {
     );
     if (!quiet) {
       unawaited(
-      _dumpPkDebug('PARSED', <String, dynamic>{
-        'selfUid': selfUid,
-        'selfRoomId': roomId,
-        'picked': <String>[
-          for (final PkBattleInfo item in items)
-            '${item.uname}/${item.roomId}',
-        ],
-      }),
+        _dumpPkDebug('PARSED', <String, dynamic>{
+          'selfUid': selfUid,
+          'selfRoomId': roomId,
+          'picked': <String>[
+            for (final PkBattleInfo item in items)
+              '${item.uname}/${item.roomId}',
+          ],
+        }),
       );
     }
     if (items.isEmpty) {
@@ -1034,7 +820,9 @@ class LiveRoomController extends GetxController {
     _pkClearTimer = null;
     // PK_INFO 是对端状态快照，直接替换。
     pkBattles.value = items;
-      if (const bool.fromEnvironment('PILI_LIVE_CMD')) { debugPrint("PKSET: " + items.length.toString()); }
+    if (const bool.fromEnvironment('PILI_LIVE_CMD')) {
+      debugPrint("PKSET: " + items.length.toString());
+    }
     _pkCache[roomId] = items;
   }
 
@@ -1073,204 +861,59 @@ class LiveRoomController extends GetxController {
 
   final Set<String> _seenCmds = <String>{};
 
-  void _danmakuListener(dynamic obj) {
-    try {
-      if (_traceCmd) {
-        final String cmd = obj['cmd'].toString();
-        print('LIVECMD: $cmd');
-        if (_seenCmds.add(cmd)) {
-          final String raw = jsonEncode(obj);
-          unawaited(
-            _dumpPkDebug('CMD', <String, dynamic>{
-              'cmd': cmd,
-              'raw': raw.length > 2500 ? raw.substring(0, 2500) : raw,
-            }),
+  @override
+  void _handlePkEvent(dynamic obj) {
+    if (_traceCmd) {
+      final String cmd = obj['cmd'].toString();
+      print('LIVECMD: $cmd');
+      if (_seenCmds.add(cmd)) {
+        final String raw = jsonEncode(obj);
+        unawaited(
+          _dumpPkDebug('CMD', <String, dynamic>{
+            'cmd': cmd,
+            'raw': raw.length > 2500 ? raw.substring(0, 2500) : raw,
+          }),
+        );
+      }
+      if (cmd.contains('PK') || cmd.contains('LINK') || cmd.contains('MULTI')) {
+        unawaited(
+          _dumpPkDebug('RAW', <String, dynamic>{
+            'cmd': cmd,
+            'raw': jsonEncode(obj),
+          }),
+        );
+      }
+      if (cmd.contains('PK') || cmd.contains('MULTI') || cmd.contains('LINK')) {
+        // logcat 单行有长度上限，分片打印避免截断。
+        final String raw = jsonEncode(obj);
+        for (int i = 0; i < raw.length; i += 700) {
+          final String part = raw.substring(
+            i,
+            math.min(i + 700, raw.length),
           );
-        }
-        if (cmd.contains('PK') || cmd.contains('LINK') ||
-            cmd.contains('MULTI')) {
-          unawaited(
-            _dumpPkDebug('RAW', <String, dynamic>{
-              'cmd': cmd,
-              'raw': jsonEncode(obj),
-            }),
-          );
-        }
-        if (cmd.contains('PK') || cmd.contains('MULTI') || cmd.contains('LINK')) {
-          // logcat 单行有长度上限，分片打印避免截断。
-          final String raw = jsonEncode(obj);
-          for (int i = 0; i < raw.length; i += 700) {
-            final String part = raw.substring(
-              i,
-              math.min(i + 700, raw.length),
-            );
-            print('LIVEPK: $part');
-          }
+          print('LIVEPK: $part');
         }
       }
-      // logger.i(' 原始弹幕消息 ======> ${jsonEncode(obj)}');
-      switch (obj['cmd']) {
-        case 'DANMU_MSG':
-          final info = obj['info'];
-          final first = info[0];
-          final content = first[15];
-          final Map<String, dynamic> extra = jsonDecode(content['extra']);
-          final user = content['user'];
-          // final midHash = first[7];
-          final uid = user['uid'];
-          final name = user['base']['name'];
-          final msg = info[1];
-          BaseEmote? uemote;
-          if (first[13] case Map<String, dynamic> map) {
-            uemote = BaseEmote.fromJson(map);
-          }
-          final checkInfo = info[9];
-          final liveExtra = LiveDanmaku(
-            id: extra['id_str'],
-            mid: uid,
-            dmType: extra['dm_type'],
-            ts: checkInfo['ts'],
-            ct: checkInfo['ct'],
-          );
-          Owner? reply;
-          final replyMid = extra['reply_mid'];
-          if (replyMid != null && replyMid != 0) {
-            reply = Owner(
-              mid: replyMid,
-              name: extra['reply_uname'],
-            );
-          }
-          addDm(
-            DanmakuMsg(
-              name: name,
-              text: msg,
-              emots: (extra['emots'] as Map<String, dynamic>?)?.map(
-                (k, v) => MapEntry(k, BaseEmote.fromJson(v)),
-              ),
-              uemote: uemote,
-              extra: liveExtra,
-              reply: reply,
-              medalInfo: !GlobalData().showMedal || user['medal'] == null
-                  ? null
-                  : UinfoMedal.fromJson(user['medal']),
-            ),
-            DanmakuContentItem(
-              msg,
-              color: DanmakuOptions.blockColorful
-                  ? Colors.white
-                  : DmUtils.decimalToColor(extra['color']),
-              type: DmUtils.getPosition(extra['mode']),
-              // extra['send_from_me'] is invalid
-              selfSend: isLogin && uid == mid,
-              extra: liveExtra,
-            ),
-          );
-          break;
-        case 'SUPER_CHAT_MESSAGE' when showSuperChat:
-          final item = SuperChatItem.fromJson(obj['data'], roomId);
-          superChatMsg.insert(0, item);
-          if (plPlayerController.showDanmaku &&
-              (isFullScreen || plPlayerController.isDesktopPip)) {
-            fsSC.value = item.copyWith(
-              endTime: math.min(
-                item.endTime,
-                DateTime.now().millisecondsSinceEpoch ~/ 1000 + 10,
-              ),
-            );
-          }
-          addDm(item);
-          break;
-        // case 'SUPER_CHAT_MESSAGE_DELETE' when showSuperChat:
-        //   if (obj['roomid'] == roomId) {
-        //     final ids = obj['data']?['ids'] as List?;
-        //     if (ids != null && ids.isNotEmpty) {
-        //       if (superChatType == .valid) {
-        //         superChatMsg.removeWhere((e) => ids.contains(e.id));
-        //       } else {
-        //         bool? refresh;
-        //         for (final id in ids) {
-        //           if (superChatMsg.firstWhereOrNull((e) => e.id == id)
-        //               case final item?) {
-        //             item.deleted = true;
-        //             refresh ??= true;
-        //           }
-        //         }
-        //         if (refresh ?? false) {
-        //           superChatMsg.refresh();
-        //         }
-        //       }
-        //     }
-        //   }
-        case 'WATCHED_CHANGE':
-          watchedShow.value = obj['data']['text_large'];
-          break;
-        case 'ONLINE_RANK_COUNT':
-          onlineCount.value = NumUtils.numFormat(obj['data']['count']);
-          break;
-        case 'ROOM_CHANGE':
-          title.value = obj['data']['title'];
-          break;
-        case 'PK_INFO':
-          _updatePkInfo(obj);
-          break;
-        case final String cmd when cmd.startsWith('PK_BATTLE'):
-          _updatePkBattle(obj);
-          if (cmd.contains('END') || cmd.contains('SETTLE')) {
-            _schedulePkClear();
-          }
-          break;
-      }
-    } catch (e, s) {
-      if (kDebugMode) {
-        Utils.reportError(e, s);
-      }
+    }
+    final cmd = obj['cmd'];
+    if (cmd == 'PK_INFO') {
+      _updatePkInfo(obj);
+    } else if (cmd is String && cmd.startsWith('PK_BATTLE')) {
+      _updatePkBattle(obj);
+      if (cmd.contains('END') || cmd.contains('SETTLE')) _schedulePkClear();
     }
   }
 
-  final RxInt likeClickTime = 0.obs;
-  Timer? likeClickTimer;
-
-  void cancelLikeTimer() {
-    likeClickTimer?.cancel();
-    likeClickTimer = null;
-  }
-
-  void onLikeTapDown([_]) {
-    cancelLikeTimer();
-    likeClickTime.value++;
-  }
-
-  void onLikeTapUp([_]) {
-    likeClickTimer ??= Timer(
-      const Duration(milliseconds: 800),
-      onLike,
-    );
-  }
-
-  Future<void> onLike() async {
-    if (!isLogin) {
-      likeClickTime.value = 0;
-      return;
-    }
-    final res = await LiveHttp.liveLikeReport(
-      clickTime: likeClickTime.value,
-      roomId: roomId,
-      uid: mid,
-      anchorId: roomInfoH5.value?.roomInfo?.uid,
-    );
-    if (res.isSuccess) {
-      SmartDialog.showToast('点赞成功');
-    } else {
-      res.toast();
-    }
-    likeClickTime.value = 0;
+  void toastNotLogin() {
+    SmartDialog.showToast('账号未登录');
   }
 
   void onSendDanmaku([bool fromEmote = false]) {
-    if (kReleaseMode && !isLogin) {
-      SmartDialog.showToast('账号未登录');
+    if (kReleaseMode && !isMainLogin) {
+      toastNotLogin();
       return;
     }
+    getUserMedal();
     Get.key.currentState!.push(
       PublishRoute(
         barrierColor: Colors.transparent,
@@ -1281,6 +924,7 @@ class LiveRoomController extends GetxController {
               liveRoomController: this,
               items: savedDanmaku,
               autofocus: !fromEmote,
+              panelType: fromEmote ? .emoji : .none,
               onSave: (msg) {
                 if (msg.isEmpty) {
                   savedDanmaku?.clear();
@@ -1294,19 +938,35 @@ class LiveRoomController extends GetxController {
         },
         transitionDuration: fromEmote
             ? const Duration(milliseconds: 400)
-            : const Duration(milliseconds: 500),
+            : PlatformUtils.isDesktop
+            ? const Duration(milliseconds: 350)
+            : const Duration(milliseconds: 400),
       ),
     );
   }
 
+  void onAtUser(DanmakuMsg item) {
+    savedDanmaku = [
+      RichTextItem.fromStart(
+        '@${item.name} ',
+        rawText: item.extra.mid.toString(),
+        type: .at,
+        id: item.extra.id.toString(),
+      ),
+    ];
+    onSendDanmaku();
+  }
+
   void reportSC(SuperChatItem item) {
-    if (!isLogin) {
-      SmartDialog.showToast('账号未登录');
+    if (!isMainLogin) {
+      toastNotLogin();
       return;
     }
     autoWrapReportDialog(
       Get.context!,
       ReportOptions.liveDanmakuReport,
+      withContent: ReportOptions.liveDanmakuReportCheck,
+      contentRequired: ReportOptions.liveDanmakuReportCheck,
       (reasonType, reasonDesc, banUid) {
         return LiveHttp.superChatReport(
           id: item.id,
@@ -1319,5 +979,16 @@ class LiveRoomController extends GetxController {
         );
       },
     );
+  }
+
+  void toggleDanmaku() {
+    final newVal = !plPlayerController.enableShowLiveDanmaku.rawValue;
+    plPlayerController.enableShowLiveDanmaku.value = newVal;
+    if (!plPlayerController.tempPlayerConf) {
+      GStorage.setting.put(
+        SettingBoxKey.enableShowLiveDanmaku,
+        newVal,
+      );
+    }
   }
 }

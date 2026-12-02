@@ -3,6 +3,7 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
+import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
@@ -67,6 +68,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
 
   final Set<int> cidSet = {};
   final Set<int> completedCidSet = {};
+  AudioQuality _audioQuality = AudioQuality.fromCode(Pref.defaultAudioQa);
   VideoQuality _quality = VideoQuality.fromCode(Pref.defaultVideoQa);
 
   @override
@@ -124,10 +126,36 @@ class _DownloadPanelState extends State<DownloadPanel> {
   Widget _buildHeader(ThemeData theme) {
     final textStyle = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 0, 12),
+      padding: const .symmetric(horizontal: 16, vertical: 12),
       child: Row(
         spacing: 16,
         children: [
+          Builder(
+            builder: (context) => PopupMenuButton<AudioQuality>(
+              initialValue: _audioQuality,
+              onSelected: (value) {
+                _audioQuality = value;
+                (context as Element).markNeedsBuild();
+              },
+              itemBuilder: (context) => AudioQuality.values
+                  .map((e) => PopupMenuItem(value: e, child: Text(e.desc)))
+                  .toList(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_audioQuality.desc, style: const TextStyle(height: 1)),
+                    Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Text(
             '最高画质',
             style: textStyle,
@@ -228,8 +256,9 @@ class _DownloadPanelState extends State<DownloadPanel> {
                             cover: episode.arc?.pic,
                             ugcIntroController: widget.ugcIntroController!,
                             bvid: episode.bvid ?? IdUtils.av2bv(episode.aid!),
-                            onDownload: (Part part) => _onDownload(
-                              index: index,
+                            cidSet: cidSet,
+                            onDownload: (part) => _onDownload(
+                              indexInSeason: index,
                               episode: part,
                               parent: episode,
                             ),
@@ -251,7 +280,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
   late final int? vipStatus = Pref.userInfoCache?.vipStatus;
   @pragma('vm:notify-debugger-on-exception')
   bool _onDownload({
-    required int index,
+    required int indexInSeason,
     required ugc.BaseEpisodeItem episode,
     bool isFromList = false,
     bool isDownloadAll = false,
@@ -277,7 +306,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
           for (int i = 0; i < pages.length; i++) {
             hasNewDownload =
                 _onDownload(
-                  index: i,
+                  indexInSeason: indexInSeason,
                   episode: pages[i],
                   parent: episode,
                 ) ||
@@ -307,27 +336,30 @@ class _DownloadPanelState extends State<DownloadPanel> {
       switch (episode) {
         case Part part:
           _downloadService.downloadVideo(
-            index: index,
             page: part,
             videoDetail: parent == null ? widget.videoDetail : null,
             videoArc: parent,
             videoQuality: _quality,
+            audioQuality: _audioQuality,
+            seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
           );
           break;
         case ugc.EpisodeItem episode:
           _downloadService.downloadVideo(
-            index: index,
             page: episode.pages!.first,
             videoArc: episode,
             videoQuality: _quality,
+            audioQuality: _audioQuality,
+            seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
           );
           break;
         case pgc.EpisodeItem episode:
           _downloadService.downloadBangumi(
-            index: index,
+            index: indexInSeason,
             pgcItem: widget.pgcItem!,
             episode: episode,
             quality: _quality,
+            audioQuality: _audioQuality,
           );
           break;
       }
@@ -419,7 +451,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                       return;
                     }
                     if (_onDownload(
-                      index: index,
+                      indexInSeason: index,
                       episode: episode,
                       isFromList: true,
                       isDownloadAll: true,
@@ -429,7 +461,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                     return;
                   }
                   if (_onDownload(
-                    index: index,
+                    indexInSeason: index,
                     episode: episode,
                     isFromList: true,
                   )) {
@@ -589,7 +621,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                 onConfirm: () {
                   for (int i = 0; i < widget.episodes.length; i++) {
                     _onDownload(
-                      index: i,
+                      indexInSeason: i,
                       episode: widget.episodes[i],
                       isDownloadAll: true,
                     );

@@ -117,7 +117,9 @@ class _HotPageState extends State<HotPage>
             ),
           SliverPadding(
             padding: EdgeInsets.only(
-              top: 7 + (Pref.showHotRcmd ? 0 : HomeHeaderOverlay.insetOf(context)),
+              top:
+                  7 +
+                  (Pref.showHotRcmd ? 0 : HomeHeaderOverlay.insetOf(context)),
               bottom: 100,
             ),
             sliver: Obx(

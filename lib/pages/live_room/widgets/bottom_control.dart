@@ -103,11 +103,12 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
               color: Colors.white,
             ),
             onTap: () {
-              if (liveRoomCtr.isLogin) {
+              if (liveRoomCtr.isMainLogin) {
                 Get.toNamed(
                   '/liveDmBlockPage',
                   parameters: {
                     'roomId': liveRoomCtr.roomId.toString(),
+                    'heroTag': liveRoomCtr.heroTag,
                   },
                 );
               } else {
@@ -194,7 +195,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
             () => PopupMenuButton<int>(
               tooltip: '画质',
               padding: EdgeInsets.zero,
-              initialValue: liveRoomCtr.currentQn,
+              initialValue: liveRoomCtr.currentQn.value?.code,
               color: Colors.black.withValues(alpha: 0.8),
               itemBuilder: (context) {
                 return liveRoomCtr.acceptQnList
@@ -203,7 +204,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                         height: 35,
                         padding: const EdgeInsets.only(left: 30),
                         value: e.code,
-                        onTap: () => liveRoomCtr.changeQn(e.code),
+                        onTap: () => liveRoomCtr.changeQn(e),
                         child: Text(
                           e.desc,
                           style: const TextStyle(
@@ -218,7 +219,7 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(
-                  liveRoomCtr.currentQnDesc.value,
+                  liveRoomCtr.currentQn.value?.desc ?? '',
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
               ),

@@ -332,6 +332,12 @@ class RefreshIndicatorState extends State<RefreshIndicator>
         (!widget.requireInitialDownwardDrag ||
             _initialDragTowardRefresh == true) &&
         notification.metrics.extentBefore == 0.0 &&
+        ((notification is OverscrollNotification &&
+                notification.dragDetails != null &&
+                notification.dragDetails!.delta.dy > 0) ||
+            (notification is ScrollUpdateNotification &&
+                notification.dragDetails != null &&
+                notification.dragDetails!.delta.dy > 0)) &&
         _start();
   }
 
@@ -626,17 +632,17 @@ class RefreshIndicatorState extends State<RefreshIndicator>
       return child;
     }
     return ScrollConfiguration(
-  behavior: RefreshScrollBehavior(
-    customDragDevices: desktopDragDevices,
-    verticalInertiaScale: Pref.verticalScrollInertiaScale,
-    verticalDecelerationScale: Pref.verticalScrollDecelerationScale,
-    scrollPhysics: RefreshScrollPhysics(
-      parent: const RangeMaintainingScrollPhysics(),
-      onDrag: _onDrag,
-    ),
-  ),
-  child: child,
-);
+      behavior: RefreshScrollBehavior(
+        customDragDevices: desktopDragDevices,
+        verticalInertiaScale: Pref.verticalScrollInertiaScale,
+        verticalDecelerationScale: Pref.verticalScrollDecelerationScale,
+        scrollPhysics: RefreshScrollPhysics(
+          parent: const RangeMaintainingScrollPhysics(),
+          onDrag: _onDrag,
+        ),
+      ),
+      child: child,
+    );
   }
 
   bool _onDrag(double offset, double viewportDimension) {

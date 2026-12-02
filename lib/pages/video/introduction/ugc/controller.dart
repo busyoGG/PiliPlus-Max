@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:math';
@@ -870,6 +871,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           subtitles.addAll(
             response.subtitle.subtitles.map(
               (item) => Subtitle(
+                id: item.id.toInt(),
                 lan: item.lan,
                 lanDoc: item.lanDoc,
                 subtitleUrl: item.subtitleUrl.replaceFirst(

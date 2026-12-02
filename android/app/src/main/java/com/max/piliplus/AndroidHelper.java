@@ -1,5 +1,9 @@
 package com.max.piliplus;
 
+import static com.max.piliplus.MediaHelper.getCustomRemoteAction;
+import static com.max.piliplus.MediaHelper.getRemoteAction;
+
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
@@ -183,31 +187,23 @@ public final class AndroidHelper {
 
     @RequiresApi(api = Build.VERSION_CODES.O)
     private static void setPipActions(Activity activity, PictureInPictureParams.Builder builder, boolean isLive, boolean isPlaying) {
-        ComponentName mbrComponent = MediaHelper.getMediaButtonReceiverComponent(activity);
-        if (mbrComponent == null) return;
         ArrayList<RemoteAction> actionList = new ArrayList<>(3);
-        if (!isLive) {
-            actionList.add(getRemoteAction(mbrComponent, activity, R.drawable.ic_player_rewind_10s, "ACTION_REWIND", (int) PlaybackState.ACTION_REWIND));
+        if (isLive) {
+            actionList.add(getCustomRemoteAction(activity, R.drawable.ic_player_refresh, 0, "ACTION_REFRESH"));
+        } else {
+            actionList.add(getRemoteAction(activity, R.drawable.ic_player_rewind_10s, "ACTION_REWIND", (int) PlaybackState.ACTION_REWIND));
         }
         if (isPlaying) {
-            actionList.add(getRemoteAction(mbrComponent, activity, R.drawable.ic_player_pause, "ACTION_PAUSE", (int) PlaybackState.ACTION_PAUSE));
+            actionList.add(getRemoteAction(activity, R.drawable.ic_player_pause, "ACTION_PAUSE", (int) PlaybackState.ACTION_PAUSE));
         } else {
-            actionList.add(getRemoteAction(mbrComponent, activity, R.drawable.ic_player_play, "ACTION_PLAY", (int) PlaybackState.ACTION_PLAY));
+            actionList.add(getRemoteAction(activity, R.drawable.ic_player_play, "ACTION_PLAY", (int) PlaybackState.ACTION_PLAY));
         }
-        if (!isLive) {
-            actionList.add(getRemoteAction(mbrComponent, activity, R.drawable.ic_player_fast_forward_10s, "ACTION_FAST_FORWARD", (int) PlaybackState.ACTION_FAST_FORWARD));
+        if (isLive) {
+            actionList.add(getCustomRemoteAction(activity, R.drawable.ic_state_danmaku, 1, "ACTION_DM"));
+        } else {
+            actionList.add(getRemoteAction(activity, R.drawable.ic_player_fast_forward_10s, "ACTION_FAST_FORWARD", (int) PlaybackState.ACTION_FAST_FORWARD));
         }
         builder.setActions(actionList);
-    }
-
-    @RequiresApi(api = Build.VERSION_CODES.O)
-    private static RemoteAction getRemoteAction(@NonNull ComponentName mbrComponent, Activity activity, @DrawableRes int resId, String title, int action) {
-        return new RemoteAction(
-                Icon.createWithResource(activity, resId),
-                title,
-                title,
-                Objects.requireNonNull(MediaHelper.buildMediaButtonPendingIntent(activity, mbrComponent, action))
-        );
     }
 
     public static void disableAutoEnterPip(long engineId) {

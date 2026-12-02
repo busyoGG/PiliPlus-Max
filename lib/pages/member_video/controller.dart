@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:material_ui/material_ui.dart' hide RefreshIndicatorState;
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
@@ -47,6 +49,9 @@ class MemberVideoCtr
   RxBool isLocating = false.obs;
   bool isLoadPrevious = false;
   bool? hasPrev;
+
+  @override
+  GlobalKey<RefreshIndicatorState>? refreshKey;
 
   @override
   Future<void> onRefresh() async {

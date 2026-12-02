@@ -13,6 +13,10 @@ import 'package:PiliPlus/utils/playback_history_tracker.dart';
 import 'package:PiliPlus/utils/recommend_history.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/models/common/rcmd_source.dart';
+import 'package:PiliPlus/pages/common/common_controller.dart'
+    show RefreshImplMixin;
+import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
@@ -21,9 +25,13 @@ class RcmdController
         CommonListController<
           List<BaseRcmdVideoItemModel>,
           BaseRcmdVideoItemModel
-        > {
+        >
+    with RefreshImplMixin {
   late bool enableSaveLastData = Pref.enableSaveLastData;
-  final bool appRcmd = Pref.appRcmd;
+
+  /// 可在设置页切换后立即生效，无需重启
+  RcmdSource rcmdSource = Pref.rcmdSource;
+  bool get appRcmd => rcmdSource == RcmdSource.app;
 
   late int refreshItemCount = Pref.rcmdRefreshCount;
 
@@ -73,6 +81,7 @@ class RcmdController
       result = await _getHistoryFilteredData(historySettings);
     } else if (!appRcmd) {
       result = await VideoHttp.rcmdVideoList(
+        desktop: rcmdSource == RcmdSource.desktop,
         freshIdx: page,
         // 首次加载和触底加载仍保持原来的 20 项。
         ps: _manualRefreshing ? refreshItemCount : 20,
@@ -174,6 +183,7 @@ class RcmdController
         );
       } else {
         result = await VideoHttp.rcmdVideoList(
+          desktop: rcmdSource == RcmdSource.desktop,
           freshIdx: webCursor,
           ps: _adaptiveRequestCount(remaining),
           onFilterStats: _recordFilterStats,
@@ -378,8 +388,7 @@ class RcmdController
 
   Future<void> onPullDownRefresh() => _refresh(showFilterStats: true);
 
-  Future<void> refreshFromHistoryMarker() =>
-      _refresh(showFilterStats: false);
+  Future<void> refreshFromHistoryMarker() => _refresh(showFilterStats: false);
 
   Future<void> _refresh({required bool showFilterStats}) async {
     if (_activeQuery case final activeQuery?) {
@@ -402,8 +411,7 @@ class RcmdController
     try {
       await queryData();
     } finally {
-      final shouldShowStats =
-          _lastRequestSucceeded && _showRefreshFilterStats;
+      final shouldShowStats = _lastRequestSucceeded && _showRefreshFilterStats;
       final recommendationCount = _refreshRecommendationCount;
       final filteredCount = _refreshFilteredCount;
       if (!_lastRequestSucceeded) {
@@ -522,5 +530,10 @@ class RcmdController
         // 缓存失败不应影响首页当前的联网、刷新与翻页逻辑。
       }
     }
+  }
+
+  void toTopAndRefresh() {
+    scrollController.jumpToTop();
+    showRefresh();
   }
 }

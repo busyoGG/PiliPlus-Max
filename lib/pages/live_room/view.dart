@@ -91,7 +91,10 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     );
     plPlayerController = _liveRoomController.plPlayerController
       ..addStatusLister(playerListener);
-    PlPlayerController.setPlayCallBack(plPlayerController.play);
+    PlPlayerController.setPlayCallBack(
+      plPlayerController.play,
+      playOwner: (tag: heroTag, type: LiveRoomController),
+    );
     if (plPlayerController.removeSafeArea) {
       hideSystemBar();
     }
@@ -125,19 +128,22 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     }
     plPlayerController.danmakuController =
         _liveRoomController.danmakuController;
-    PlPlayerController.setPlayCallBack(plPlayerController.play);
-    _liveRoomController.startLiveTimer();
+    PlPlayerController.setPlayCallBack(
+      plPlayerController.play,
+      playOwner: (tag: heroTag, type: LiveRoomController),
+    );
+    _liveRoomController.startService(startDM: false);
     if (plPlayerController.playerStatus.isPlaying &&
         plPlayerController.cid == null) {
       _liveRoomController
         ..danmakuController?.resume()
-        ..startLiveMsg();
+        ..startLiveMsgStream();
     } else {
       final shouldPlay = _liveRoomController.isPlaying ?? false;
       if (shouldPlay) {
         _liveRoomController
           ..danmakuController?.resume()
-          ..startLiveMsg();
+          ..startLiveMsgStream();
       }
       await _liveRoomController.playerInit(autoplay: shouldPlay);
     }
@@ -152,8 +158,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     plPlayerController.removeStatusLister(playerListener);
     _liveRoomController
       ..danmakuController?.clear()
-      ..cancelLiveTimer()
-      ..closeLiveMsg()
+      ..stopService(stopDM: false)
+      ..stopLiveMsgStream()
       ..isPlaying = plPlayerController.playerStatus.isPlaying;
     super.didPushNext();
   }
@@ -162,13 +168,13 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     if (status.isPlaying) {
       _liveRoomController
         ..danmakuController?.resume()
-        ..startLiveTimer()
-        ..startLiveMsg();
+        ..startService(startDM: false)
+        ..startLiveMsgStream();
     } else {
       _liveRoomController
         ..danmakuController?.pause()
-        ..cancelLiveTimer()
-        ..closeLiveMsg();
+        ..stopService(stopDM: false)
+        ..stopLiveMsgStream();
     }
   }
 
@@ -197,11 +203,11 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       if (!plPlayerController.showDanmaku) {
         _liveRoomController
           ..refreshMsgIfNeeded()
-          ..startLiveTimer();
+          ..startService(startDM: false);
         plPlayerController.showDanmaku = true;
       }
     } else if (state == .paused) {
-      _liveRoomController.cancelLiveTimer();
+      _liveRoomController.stopService(stopDM: false);
       plPlayerController
         ..showDanmaku = false
         ..danmakuController?.clear();
@@ -427,15 +433,15 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                 _buildPkTopRow(),
                 Expanded(
                   child: isPortrait
-                ? Obx(
-                    () {
-                      if (_liveRoomController.isPortrait.value) {
-                        return _buildPP(isFullScreen);
-                      }
-                      return _buildPH(isFullScreen);
-                    },
-                  )
-                : _buildBodyH(isFullScreen),
+                      ? Obx(
+                          () {
+                            if (_liveRoomController.isPortrait.value) {
+                              return _buildPP(isFullScreen);
+                            }
+                            return _buildPH(isFullScreen);
+                          },
+                        )
+                      : _buildBodyH(isFullScreen),
                 ),
               ],
             ),
@@ -513,8 +519,9 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                   height: videoHeight,
                   isFullScreen,
                   needDm: isFullScreen,
-                  alignment:
-                      isFullScreen ? Alignment.center : Alignment.topCenter,
+                  alignment: isFullScreen
+                      ? Alignment.center
+                      : Alignment.topCenter,
                 ),
               ),
             ],

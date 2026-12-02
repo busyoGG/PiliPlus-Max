@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:PiliPlus/models/common/danmaku_merge_mode.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
@@ -14,6 +15,7 @@ import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/msg/msg_unread_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
+import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/models/common/recommend_history_filter_settings.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
@@ -248,9 +250,7 @@ abstract final class Pref {
       SettingBoxKey.cardRadius,
       defaultValue: 10.0,
     );
-    return value is num
-        ? value.toDouble().clamp(0.0, 32.0).toDouble()
-        : 10.0;
+    return value is num ? value.toDouble().clamp(0.0, 32.0).toDouble() : 10.0;
   }
 
   static double get homeTabBarHeight => _getClampedDouble(
@@ -265,20 +265,20 @@ abstract final class Pref {
     return value is num ? value.toDouble().clamp(0.0, 48.0).toDouble() : null;
   }
 
-static double get verticalScrollInertiaScale => _getClampedDouble(
-  SettingBoxKey.verticalScrollInertiaScale,
-  1.0,
-  0.5,
-  2.0,
-);
+  static double get verticalScrollInertiaScale => _getClampedDouble(
+    SettingBoxKey.verticalScrollInertiaScale,
+    1.0,
+    0.5,
+    2.0,
+  );
 
-static double get verticalScrollDecelerationScale => _getClampedDouble(
-  SettingBoxKey.verticalScrollDecelerationScale,
-  1.0,
-  0.05,
-  2.0,
-);
-    
+  static double get verticalScrollDecelerationScale => _getClampedDouble(
+    SettingBoxKey.verticalScrollDecelerationScale,
+    1.0,
+    0.05,
+    2.0,
+  );
+
   static UpPanelPosition get upPanelPosition =>
       UpPanelPosition.values[_setting.get(
         SettingBoxKey.upPanelPosition,
@@ -336,16 +336,15 @@ static double get verticalScrollDecelerationScale => _getClampedDouble(
     SettingBoxKey.defaultVideoQaHalfScreen,
     defaultValue: defaultVideoQa,
   );
-static int get videoPlayerSwitchForceTimeoutSeconds {
-  final value = _setting.get(
-    SettingBoxKey.videoPlayerSwitchForceTimeoutSeconds,
-    defaultValue: 5,
-  );
+  static int get videoPlayerSwitchForceTimeoutSeconds {
+    final value = _setting.get(
+      SettingBoxKey.videoPlayerSwitchForceTimeoutSeconds,
+      defaultValue: 5,
+    );
 
-  return (value is num ? value.toInt() : 5)
-      .clamp(0, 60)
-      .toInt();
-}
+    return (value is num ? value.toInt() : 5).clamp(0, 60).toInt();
+  }
+
   static int get defaultAudioQa => _setting.get(
     SettingBoxKey.defaultAudioQa,
     defaultValue: AudioQuality.hiRes.code,
@@ -459,13 +458,13 @@ static int get videoPlayerSwitchForceTimeoutSeconds {
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
 
-static int get rcmdRefreshCount {
-  final value = _setting.get(
-    SettingBoxKey.rcmdRefreshCount,
-    defaultValue: 20,
-  );
-  return (value is num ? value.toInt() : 20).clamp(4, 30).toInt();
-}
+  static int get rcmdRefreshCount {
+    final value = _setting.get(
+      SettingBoxKey.rcmdRefreshCount,
+      defaultValue: 20,
+    );
+    return (value is num ? value.toInt() : 20).clamp(4, 30).toInt();
+  }
 
   static bool get showRecommendRefreshStatsToast => _setting.get(
     SettingBoxKey.showRecommendRefreshStatsToast,
@@ -476,7 +475,19 @@ static int get rcmdRefreshCount {
       RecommendHistoryFilterSettings.fromStorage(
         _setting.get(SettingBoxKey.recommendHistoryFilterSettings),
       );
-    
+
+  /// 首页推荐来源。新键优先，旧版本只存了 [appRcmd] 布尔值，按原语义映射。
+  static RcmdSource get rcmdSource {
+    final index = _setting.get(
+      SettingBoxKey.rcmdSource,
+      defaultValue: -1,
+    );
+    if (index >= 0 && index < RcmdSource.values.length) {
+      return RcmdSource.values[index];
+    }
+    return appRcmd ? RcmdSource.app : RcmdSource.web;
+  }
+
   static String get systemProxyHost =>
       _setting.get(SettingBoxKey.systemProxyHost, defaultValue: '');
 
@@ -670,61 +681,56 @@ static int get rcmdRefreshCount {
       _setting.get(SettingBoxKey.showVipDanmaku, defaultValue: true);
 
   static DanmakuMergeMode get danmakuMergeMode {
-  final value = _setting.get(SettingBoxKey.danmakuMergeMode);
+    final value = _setting.get(SettingBoxKey.danmakuMergeMode);
 
-  if (value is int &&
-      value >= 0 &&
-      value < DanmakuMergeMode.values.length) {
-    return DanmakuMergeMode.values[value];
+    if (value is int && value >= 0 && value < DanmakuMergeMode.values.length) {
+      return DanmakuMergeMode.values[value];
+    }
+
+    // 新键不存在时迁移旧版布尔设置。
+    final legacyMerge = _setting.get(
+      SettingBoxKey.mergeDanmaku,
+      defaultValue: false,
+    );
+
+    return legacyMerge == true
+        ? DanmakuMergeMode.segment
+        : DanmakuMergeMode.off;
   }
 
-  // 新键不存在时迁移旧版布尔设置。
-  final legacyMerge = _setting.get(
-    SettingBoxKey.mergeDanmaku,
-    defaultValue: false,
+  // 保留旧 getter，避免其它尚未调整的代码报错。
+  // 它现在只代表旧式分段合并。
+  static bool get mergeDanmaku => danmakuMergeMode == DanmakuMergeMode.segment;
+
+  static int get burstDanmakuTriggerCount {
+    final value = _setting.get(
+      SettingBoxKey.burstDanmakuTriggerCount,
+      defaultValue: 100,
+    );
+
+    return (value is num ? value.toInt() : 100).clamp(2, 9999).toInt();
+  }
+
+  static double get burstDanmakuWindowSeconds => _getClampedDouble(
+    SettingBoxKey.burstDanmakuWindowSeconds,
+    5.0,
+    0.5,
+    60.0,
   );
 
-  return legacyMerge == true
-      ? DanmakuMergeMode.segment
-      : DanmakuMergeMode.off;
-}
-
-// 保留旧 getter，避免其它尚未调整的代码报错。
-// 它现在只代表旧式分段合并。
-static bool get mergeDanmaku =>
-    danmakuMergeMode == DanmakuMergeMode.segment;
-
-static int get burstDanmakuTriggerCount {
-  final value = _setting.get(
-    SettingBoxKey.burstDanmakuTriggerCount,
-    defaultValue: 100,
+  static double get burstDanmakuCooldownSeconds => _getClampedDouble(
+    SettingBoxKey.burstDanmakuCooldownSeconds,
+    2.0,
+    0.5,
+    60.0,
   );
 
-  return (value is num ? value.toInt() : 100)
-      .clamp(2, 9999)
-      .toInt();
-}
-
-static double get burstDanmakuWindowSeconds => _getClampedDouble(
-  SettingBoxKey.burstDanmakuWindowSeconds,
-  5.0,
-  0.5,
-  60.0,
-);
-
-static double get burstDanmakuCooldownSeconds => _getClampedDouble(
-  SettingBoxKey.burstDanmakuCooldownSeconds,
-  2.0,
-  0.5,
-  60.0,
-);
-
-static double get burstDanmakuFontScale => _getClampedDouble(
-  SettingBoxKey.burstDanmakuFontScale,
-  1.2,
-  1.0,
-  2.0,
-);
+  static double get burstDanmakuFontScale => _getClampedDouble(
+    SettingBoxKey.burstDanmakuFontScale,
+    1.2,
+    1.0,
+    2.0,
+  );
 
   static bool get showHotRcmd =>
       _setting.get(SettingBoxKey.showHotRcmd, defaultValue: false);
@@ -826,14 +832,14 @@ static double get burstDanmakuFontScale => _getClampedDouble(
   );
 
   static bool get seekPreviewFollowSlider => _setting.get(
-  SettingBoxKey.seekPreviewFollowSlider,
-  defaultValue: false,
-);
+    SettingBoxKey.seekPreviewFollowSlider,
+    defaultValue: false,
+  );
 
-static bool get seekPreviewFollowGesture => _setting.get(
-  SettingBoxKey.seekPreviewFollowGesture,
-  defaultValue: false,
-);
+  static bool get seekPreviewFollowGesture => _setting.get(
+    SettingBoxKey.seekPreviewFollowGesture,
+    defaultValue: false,
+  );
 
   static double get seekPreviewScale => _getClampedDouble(
     SettingBoxKey.seekPreviewScale,
@@ -1208,17 +1214,13 @@ static bool get seekPreviewFollowGesture => _setting.get(
 
   static ThemeColorMode get themeColorMode {
     final value = _setting.get(SettingBoxKey.themeColorMode);
-    if (value is int &&
-        value >= 0 &&
-        value < ThemeColorMode.values.length) {
+    if (value is int && value >= 0 && value < ThemeColorMode.values.length) {
       final mode = ThemeColorMode.values[value];
       if (!Platform.isIOS || mode != ThemeColorMode.dynamic) {
         return mode;
       }
     }
-    return _legacyDynamicColor
-        ? ThemeColorMode.dynamic
-        : ThemeColorMode.preset;
+    return _legacyDynamicColor ? ThemeColorMode.dynamic : ThemeColorMode.preset;
   }
 
   static bool get dynamicColor => themeColorMode == ThemeColorMode.dynamic;
@@ -1246,8 +1248,7 @@ static bool get seekPreviewFollowGesture => _setting.get(
   static String customThemeToneKey(
     Brightness brightness,
     ThemeToneRole role,
-  ) =>
-      '${SettingBoxKey.customThemeTonePrefix}.${brightness.name}.${role.name}';
+  ) => '${SettingBoxKey.customThemeTonePrefix}.${brightness.name}.${role.name}';
 
   static double customThemeToneOffset(
     Brightness brightness,
@@ -1358,16 +1359,15 @@ static bool get seekPreviewFollowGesture => _setting.get(
 
   static int get danmakuWeight =>
       _setting.get(SettingBoxKey.danmakuWeight, defaultValue: 0);
-static int get highLikeDanmakuThreshold {
-  final value = _setting.get(
-    SettingBoxKey.highLikeDanmakuThreshold,
-    defaultValue: 100,
-  );
+  static int get highLikeDanmakuThreshold {
+    final value = _setting.get(
+      SettingBoxKey.highLikeDanmakuThreshold,
+      defaultValue: 100,
+    );
 
-  return (value is num ? value.toInt() : 100)
-      .clamp(0, 999999)
-      .toInt();
-}
+    return (value is num ? value.toInt() : 100).clamp(0, 999999).toInt();
+  }
+
   static double get danmakuShowArea =>
       _setting.get(SettingBoxKey.danmakuShowArea, defaultValue: 0.5);
 
@@ -1389,40 +1389,39 @@ static int get highLikeDanmakuThreshold {
     SettingBoxKey.danmakuStrokeWidth,
     defaultValue: PlatformUtils.isMobile ? 1.5 : 2.5,
   );
-static double get danmakuShadowRadius => _getClampedDouble(
-  SettingBoxKey.danmakuShadowRadius,
-  0.0,
-  0.0,
-  10.0,
-);
+  static double get danmakuShadowRadius => _getClampedDouble(
+    SettingBoxKey.danmakuShadowRadius,
+    0.0,
+    0.0,
+    10.0,
+  );
   static int get danmakuFontWeight => _setting.get(
     SettingBoxKey.danmakuFontWeight,
     defaultValue: PlatformUtils.isMobile ? 5 : 6,
   );
 
-  static bool get enableLongShowControl =>
-    _setting.get(
-      SettingBoxKey.enableLongShowControl,
-      defaultValue: false,
-    );
-
-/// 播放控件无操作后的自动隐藏时间，单位为秒。
-///
-/// 新键不存在时读取旧版布尔开关：
-/// - 旧开关开启：30 秒
-/// - 旧开关关闭或不存在：3 秒
-static int get playerControlDisplayDurationSeconds {
-  final value = _setting.get(
-    SettingBoxKey.playerControlDisplayDurationSeconds,
+  static bool get enableLongShowControl => _setting.get(
+    SettingBoxKey.enableLongShowControl,
+    defaultValue: false,
   );
 
-  if (value is num) {
-    return value.toInt().clamp(1, 60).toInt();
+  /// 播放控件无操作后的自动隐藏时间，单位为秒。
+  ///
+  /// 新键不存在时读取旧版布尔开关：
+  /// - 旧开关开启：30 秒
+  /// - 旧开关关闭或不存在：3 秒
+  static int get playerControlDisplayDurationSeconds {
+    final value = _setting.get(
+      SettingBoxKey.playerControlDisplayDurationSeconds,
+    );
+
+    if (value is num) {
+      return value.toInt().clamp(1, 60).toInt();
+    }
+
+    return enableLongShowControl ? 30 : 3;
   }
 
-  return enableLongShowControl ? 30 : 3;
-}
-    
   static double get bufferSize =>
       _setting.get(SettingBoxKey.bufferSize, defaultValue: 4.0);
 
@@ -1715,7 +1714,7 @@ static int get playerControlDisplayDurationSeconds {
   static bool get showDynDispute =>
       _setting.get(SettingBoxKey.showDynDispute, defaultValue: false);
 
-   static double get touchSlopH => _setting.get(
+  static double get touchSlopH => _setting.get(
     SettingBoxKey.touchSlopH,
     defaultValue: deviceTouchSlop + 6.0,
   );
@@ -1755,13 +1754,12 @@ static int get playerControlDisplayDurationSeconds {
     defaultValue: false,
   );
 
-  static double get verticalFullscreenBottomBarSafeHeight =>
-      _getClampedDouble(
-        SettingBoxKey.verticalFullscreenBottomBarSafeHeight,
-        24.0,
-        0.0,
-        80.0,
-      );
+  static double get verticalFullscreenBottomBarSafeHeight => _getClampedDouble(
+    SettingBoxKey.verticalFullscreenBottomBarSafeHeight,
+    24.0,
+    0.0,
+    80.0,
+  );
 
   static int get angleDegrees =>
       _setting.get(SettingBoxKey.angleDegrees, defaultValue: 30);
@@ -1798,4 +1796,15 @@ static int get playerControlDisplayDurationSeconds {
   static double get refreshDragPercentage =>
       _setting.get(SettingBoxKey.refreshDragPercentage, defaultValue: 1.0);
 
+  static int get foldDepth =>
+      _setting.get(SettingBoxKey.foldDepth, defaultValue: 0);
+
+  static bool get showRefreshFAB =>
+      _setting.get(SettingBoxKey.showRefreshFAB, defaultValue: true);
+
+  static bool get cachePlayInfo =>
+      _setting.get(SettingBoxKey.cachePlayInfo, defaultValue: true);
+
+  static bool get autoWearMedal =>
+      _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
 }

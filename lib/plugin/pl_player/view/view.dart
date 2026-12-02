@@ -145,7 +145,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   final _playerKey = GlobalKey();
   final _videoKey = GlobalKey();
   final _progressBarKey = GlobalKey();
-final _collapsedProgressBarKey = GlobalKey();
+  final _collapsedProgressBarKey = GlobalKey();
   final RxDouble _brightnessValue = 0.0.obs;
   final RxBool _brightnessIndicator = false.obs;
   Timer? _brightnessTimer;
@@ -159,10 +159,10 @@ final _collapsedProgressBarKey = GlobalKey();
   double _initialBrightness = 0.0;
   double _initialVolume = 0.0;
   double? _panZoomInitialVolume;
-    bool _gestureDidAct = false;
-bool _gestureHadMultiplePointers = false;
-double _gestureMaxDistanceSquared = 0.0;
-ui.PointerDeviceKind? _gesturePointerKind;
+  bool _gestureDidAct = false;
+  bool _gestureHadMultiplePointers = false;
+  double _gestureMaxDistanceSquared = 0.0;
+  ui.PointerDeviceKind? _gesturePointerKind;
 
   bool _pauseDueToPauseUponEnteringBackgroundMode = false;
 
@@ -509,10 +509,8 @@ ui.PointerDeviceKind? _gesturePointerKind;
     final isFullScreen = this.isFullScreen;
     final officialTimeStyle = plPlayerController.biliProgressTimeStyle;
     final compactBottomBar = officialTimeStyle && !isFullScreen;
-    final thicknessScale =
-        plPlayerController.playerControlBarThicknessScale;
-    final controlHeight =
-        (compactBottomBar ? 26.0 : 30.0) * thicknessScale;
+    final thicknessScale = plPlayerController.playerControlBarThicknessScale;
+    final controlHeight = (compactBottomBar ? 26.0 : 30.0) * thicknessScale;
     final playButtonHeight = officialTimeStyle
         ? controlHeight
         : 34.0 * thicknessScale;
@@ -570,18 +568,19 @@ ui.PointerDeviceKind? _gesturePointerKind;
       ),
 
       /// 时间进度
-      BottomControlType.time => officialTimeStyle
-          ? const SizedBox.shrink()
-          : Obx(
-              () => _VideoTime(
-                position: DurationUtils.formatDuration(
-                  plPlayerController.position.value,
-                ),
-                duration: DurationUtils.formatDuration(
-                  plPlayerController.duration.value,
+      BottomControlType.time =>
+        officialTimeStyle
+            ? const SizedBox.shrink()
+            : Obx(
+                () => _VideoTime(
+                  position: DurationUtils.formatDuration(
+                    plPlayerController.position.value,
+                  ),
+                  duration: DurationUtils.formatDuration(
+                    plPlayerController.duration.value,
+                  ),
                 ),
               ),
-            ),
 
       /// 互动视频进度回溯
       BottomControlType.steinProgress => Obx(
@@ -1079,6 +1078,7 @@ ui.PointerDeviceKind? _gesturePointerKind;
       if (isFullScreen && !danmakuToggleOnLeft) .danmakuToggle,
       if (isFullScreen) .skipOp,
       if (isNotFileSource && plPlayerController.showDmChart) .dmChart,
+      if (plPlayerController.isAnim) .superResolution,
       if (isNotFileSource && plPlayerController.showViewPoints) .viewPoints,
       if (isNotFileSource && anySeason) .episode,
       if (!isFullScreen && flag) .fit,
@@ -1125,47 +1125,47 @@ ui.PointerDeviceKind? _gesturePointerKind;
   }
 
   void _onPanStart(ScaleStartDetails details) {
-  _gestureType = null;
-  _gestureDidAct = false;
-  _gestureHadMultiplePointers = details.pointerCount > 1;
-  _gestureMaxDistanceSquared = 0.0;
+    _gestureType = null;
+    _gestureDidAct = false;
+    _gestureHadMultiplePointers = details.pointerCount > 1;
+    _gestureMaxDistanceSquared = 0.0;
 
-  _initialFocalPoint = details.localFocalPoint;
-  _initialBrightness = _brightnessValue.value;
-  _initialVolume = plPlayerController.volume.value;
+    _initialFocalPoint = details.localFocalPoint;
+    _initialBrightness = _brightnessValue.value;
+    _initialVolume = plPlayerController.volume.value;
   }
 
   void _onScaleUpdate(double scale) {
-  if ((scale - 1.0).abs() > 0.001) {
-    _gestureDidAct = true;
-  }
-  showRestoreScaleBtn.value = scale != 1.0;
+    if ((scale - 1.0).abs() > 0.001) {
+      _gestureDidAct = true;
+    }
+    showRestoreScaleBtn.value = scale != 1.0;
   }
 
   void _onHorizontalDragStart() {
-  plPlayerController.onSeekStart(fromGesture: true);
-}
-RenderProgressBar? _visibleProgressBarRenderObject() {
-  final key = plPlayerController.showControls.value
-      ? _progressBarKey
-      : _collapsedProgressBarKey;
-
-  final renderObject = key.currentContext?.findRenderObject();
-
-  if (renderObject is! RenderProgressBar ||
-      !renderObject.hasSize) {
-    return null;
+    plPlayerController.onSeekStart(fromGesture: true);
   }
 
-  return renderObject;
-}
+  RenderProgressBar? _visibleProgressBarRenderObject() {
+    final key = plPlayerController.showControls.value
+        ? _progressBarKey
+        : _collapsedProgressBarKey;
 
-double? _progressBarThumbGlobalX(int seconds) {
-  return _visibleProgressBarRenderObject()
-      ?.globalThumbXForProgress(seconds);
-}
+    final renderObject = key.currentContext?.findRenderObject();
+
+    if (renderObject is! RenderProgressBar || !renderObject.hasSize) {
+      return null;
+    }
+
+    return renderObject;
+  }
+
+  double? _progressBarThumbGlobalX(int seconds) {
+    return _visibleProgressBarRenderObject()?.globalThumbXForProgress(seconds);
+  }
+
   void _onHorizontalDragUpdate(double dx) {
-      _gestureDidAct = true;
+    _gestureDidAct = true;
     final curPos =
         plPlayerController.seekToPos?.inMilliseconds ??
         plPlayerController.position.value * 1000;
@@ -1179,24 +1179,26 @@ double? _progressBarThumbGlobalX(int seconds) {
       ..seekToPos = Duration(milliseconds: newPos)
       ..position.value = seconds;
     if (!plPlayerController.isFileSource &&
-    plPlayerController.showSeekPreviewOnGesture) {
-  plPlayerController.updatePreviewIndex(
-    seconds,
-    globalX: plPlayerController.seekPreviewFollowGesture
-        ? _progressBarThumbGlobalX(seconds)
-        : null,
-  );
+        plPlayerController.showSeekPreviewOnGesture) {
+      plPlayerController.updatePreviewIndex(
+        seconds,
+        globalX: plPlayerController.seekPreviewFollowGesture
+            ? _progressBarThumbGlobalX(seconds)
+            : null,
+      );
     }
   }
-String _formatSignedSeekDelta(int deltaSeconds) {
-  final sign = deltaSeconds < 0 ? '-' : '+';
-  final absoluteSeconds = deltaSeconds.abs();
-  final minutes = absoluteSeconds ~/ Duration.secondsPerMinute;
-  final seconds = absoluteSeconds % Duration.secondsPerMinute;
 
-  return '$sign${minutes.toString().padLeft(2, '0')}:'
-      '${seconds.toString().padLeft(2, '0')}';
-}
+  String _formatSignedSeekDelta(int deltaSeconds) {
+    final sign = deltaSeconds < 0 ? '-' : '+';
+    final absoluteSeconds = deltaSeconds.abs();
+    final minutes = absoluteSeconds ~/ Duration.secondsPerMinute;
+    final seconds = absoluteSeconds % Duration.secondsPerMinute;
+
+    return '$sign${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
+  }
+
   void _onHorizontalDragEnd() {
     plPlayerController.onSeekEnd();
     if (plPlayerController.seekToPos case final seekToPos?) {
@@ -1213,14 +1215,14 @@ String _formatSignedSeekDelta(int deltaSeconds) {
   void _onPanUpdate(ScaleUpdateDetails details) {
     _gestureHadMultiplePointers |= details.pointerCount > 1;
 
-if (_initialFocalPoint case final initial?) {
-  final distanceSquared =
-      (details.localFocalPoint - initial).distanceSquared;
-  if (distanceSquared > _gestureMaxDistanceSquared) {
-    _gestureMaxDistanceSquared = distanceSquared;
-  }
-}
-      if (_gestureType == null) {
+    if (_initialFocalPoint case final initial?) {
+      final distanceSquared =
+          (details.localFocalPoint - initial).distanceSquared;
+      if (distanceSquared > _gestureMaxDistanceSquared) {
+        _gestureMaxDistanceSquared = distanceSquared;
+      }
+    }
+    if (_gestureType == null) {
       final cumulativeDelta = details.localFocalPoint - _initialFocalPoint!;
       if (cumulativeDelta.distanceSquared < 1) return;
       final dx = cumulativeDelta.dx.abs();
@@ -1232,8 +1234,7 @@ if (_initialFocalPoint case final initial?) {
         _onHorizontalDragStart();
         _gestureType = .horizontal;
       } else {
-        final angleFromVertical =
-            math.atan2(dx, dy) * 180.0 / math.pi;
+        final angleFromVertical = math.atan2(dx, dy) * 180.0 / math.pi;
         final double tapPosition = _initialFocalPoint!.dx;
         final double sectionWidth = maxWidth / 3;
         if (tapPosition < sectionWidth) {
@@ -1315,15 +1316,14 @@ if (_initialFocalPoint case final initial?) {
     } else if (_gestureType == .left) {
       // 左边区域 👈
       final double level = maxHeight * 3;
-      final cumulativeDy =
-          details.localFocalPoint.dy - _initialFocalPoint!.dy;
-      final double brightness = (
-        _initialBrightness -
-            cumulativeDy /
-                level *
-                plPlayerController.brightnessGestureSpeed
-      ).clamp(0.0, 1.0);
-    _gestureDidAct = true;
+      final cumulativeDy = details.localFocalPoint.dy - _initialFocalPoint!.dy;
+      final double brightness =
+          (_initialBrightness -
+                  cumulativeDy /
+                      level *
+                      plPlayerController.brightnessGestureSpeed)
+              .clamp(0.0, 1.0);
+      _gestureDidAct = true;
       setBrightness(brightness);
     } else if (_gestureType == .center) {
       // 全屏
@@ -1331,9 +1331,9 @@ if (_initialFocalPoint case final initial?) {
       double cumulativeDy = details.localFocalPoint.dy - _initialFocalPoint!.dy;
 
       void fullScreenTrigger(bool status) {
-  _gestureDidAct = true;
-  plPlayerController.triggerFullScreen(status: status);
-}
+        _gestureDidAct = true;
+        plPlayerController.triggerFullScreen(status: status);
+      }
 
       if (cumulativeDy > threshold) {
         _gestureType = .center_down;
@@ -1353,18 +1353,15 @@ if (_initialFocalPoint case final initial?) {
     } else if (_gestureType == .right) {
       // 右边区域
       final double level = maxHeight * 0.5;
-      final cumulativeDy =
-          details.localFocalPoint.dy - _initialFocalPoint!.dy;
+      final cumulativeDy = details.localFocalPoint.dy - _initialFocalPoint!.dy;
       _gestureDidAct = true;
-        EasyThrottle.throttle(
+      EasyThrottle.throttle(
         'setVolume',
         const Duration(milliseconds: 20),
         () {
           final double volume = clampDouble(
             _initialVolume -
-                cumulativeDy /
-                    level *
-                    plPlayerController.volumeGestureSpeed,
+                cumulativeDy / level * plPlayerController.volumeGestureSpeed,
             0.0,
             plPlayerController.maxVolume,
           );
@@ -1375,32 +1372,32 @@ if (_initialFocalPoint case final initial?) {
   }
 
   void _onPanEnd(ScaleEndDetails details) {
-  final fallbackPosition = _initialFocalPoint;
+    final fallbackPosition = _initialFocalPoint;
 
-  final shouldFallbackToTap =
-      PlatformUtils.isMobile &&
-      !_gestureDidAct &&
-      !_gestureHadMultiplePointers &&
-      fallbackPosition != null &&
-      _gestureMaxDistanceSquared <= kTouchSlop * kTouchSlop;
+    final shouldFallbackToTap =
+        PlatformUtils.isMobile &&
+        !_gestureDidAct &&
+        !_gestureHadMultiplePointers &&
+        fallbackPosition != null &&
+        _gestureMaxDistanceSquared <= kTouchSlop * kTouchSlop;
 
-  if (_gestureType == .horizontal) {
-    _onHorizontalDragEnd();
-  }
+    if (_gestureType == .horizontal) {
+      _onHorizontalDragEnd();
+    }
 
-  if (shouldFallbackToTap) {
-    _handleSingleTap(
-      fallbackPosition,
-      _gesturePointerKind ?? ui.PointerDeviceKind.touch,
-    );
-  }
+    if (shouldFallbackToTap) {
+      _handleSingleTap(
+        fallbackPosition,
+        _gesturePointerKind ?? ui.PointerDeviceKind.touch,
+      );
+    }
 
-  _initialFocalPoint = null;
-  _gestureType = null;
-  _gestureDidAct = false;
-  _gestureHadMultiplePointers = false;
-  _gestureMaxDistanceSquared = 0.0;
-  _gesturePointerKind = null;
+    _initialFocalPoint = null;
+    _gestureType = null;
+    _gestureDidAct = false;
+    _gestureHadMultiplePointers = false;
+    _gestureMaxDistanceSquared = 0.0;
+    _gesturePointerKind = null;
   }
 
   void _onPanCancel() {
@@ -1418,10 +1415,10 @@ if (_initialFocalPoint case final initial?) {
     }
     _initialFocalPoint = null;
     _gestureType = null;
-      _gestureDidAct = false;
-_gestureHadMultiplePointers = false;
-_gestureMaxDistanceSquared = 0.0;
-_gesturePointerKind = null;
+    _gestureDidAct = false;
+    _gestureHadMultiplePointers = false;
+    _gestureMaxDistanceSquared = 0.0;
+    _gesturePointerKind = null;
   }
 
   void onDoubleTapDownMobile(TapDownDetails details) {
@@ -1443,28 +1440,27 @@ _gesturePointerKind = null;
   }
 
   void _handleSingleTap(
-  Offset localPosition,
-  ui.PointerDeviceKind? kind,
-) {
-  switch (kind) {
-    case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
-      plPlayerController.onDoubleTapCenter();
+    Offset localPosition,
+    ui.PointerDeviceKind? kind,
+  ) {
+    switch (kind) {
+      case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
+        plPlayerController.onDoubleTapCenter();
 
-    default:
-      if (_suspendedDm == null) {
-        plPlayerController.controls =
-            !plPlayerController.showControls.value;
-      } else if (_suspendedDm!.suspend) {
-        _dmOffset.value = localPosition;
-      } else {
-        _suspendedDm = null;
-      }
+      default:
+        if (_suspendedDm == null) {
+          plPlayerController.controls = !plPlayerController.showControls.value;
+        } else if (_suspendedDm!.suspend) {
+          _dmOffset.value = localPosition;
+        } else {
+          _suspendedDm = null;
+        }
+    }
   }
-}
 
-void _onTapUp(TapUpDetails details) {
-  _handleSingleTap(details.localPosition, details.kind);
-}
+  void _onTapUp(TapUpDetails details) {
+    _handleSingleTap(details.localPosition, details.kind);
+  }
 
   void _onTapDown(TapDownDetails details) {
     final ctr = plPlayerController.danmakuController;
@@ -1524,28 +1520,28 @@ void _onTapUp(TapUpDetails details) {
     }
     return true;
   }
-void _handleProgressBarExpandedPointerDown(
-  PointerDownEvent event,
-) {
-  if (!plPlayerController.showControls.value ||
-      plPlayerController.controlsLock.value) {
-    return;
+
+  void _handleProgressBarExpandedPointerDown(
+    PointerDownEvent event,
+  ) {
+    if (!plPlayerController.showControls.value ||
+        plPlayerController.controlsLock.value) {
+      return;
+    }
+
+    final renderObject = _progressBarKey.currentContext?.findRenderObject();
+
+    if (renderObject is RenderProgressBar) {
+      renderObject.addPointerFromExpandedHitRegion(
+        event,
+
+        // 每次按下都从 Pref 动态读取最新值，
+        // 不依赖 BottomControl 是否重新 build。
+        verticalPadding: plPlayerController.playerProgressBarTouchPadding,
+      );
+    }
   }
 
-  final renderObject =
-      _progressBarKey.currentContext?.findRenderObject();
-
-  if (renderObject is RenderProgressBar) {
-    renderObject.addPointerFromExpandedHitRegion(
-      event,
-
-      // 每次按下都从 Pref 动态读取最新值，
-      // 不依赖 BottomControl 是否重新 build。
-      verticalPadding:
-          plPlayerController.playerProgressBarTouchPadding,
-    );
-  }
-}
   void _onPointerDown(PointerDownEvent event) {
     _gesturePointerKind = event.kind;
     if (PlatformUtils.isDesktop) {
@@ -1627,9 +1623,7 @@ void _handleProgressBarExpandedPointerDown(
         () {
           final double volume = clampDouble(
             _panZoomInitialVolume! -
-                event.pan.dy /
-                    level *
-                    plPlayerController.volumeGestureSpeed,
+                event.pan.dy / level * plPlayerController.volumeGestureSpeed,
             0.0,
             plPlayerController.maxVolume,
           );
@@ -1650,9 +1644,7 @@ void _handleProgressBarExpandedPointerDown(
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is PointerScrollEvent) {
       final offset =
-          -event.scrollDelta.dy /
-          4000 *
-          plPlayerController.volumeGestureSpeed;
+          -event.scrollDelta.dy / 4000 * plPlayerController.volumeGestureSpeed;
       final volume = clampDouble(
         plPlayerController.volume.value + offset,
         0.0,
@@ -1668,15 +1660,14 @@ void _handleProgressBarExpandedPointerDown(
     maxHeight = widget.maxHeight;
     final isFullScreen = this.isFullScreen;
     final primary = isFullScreen && colorScheme.isLight
-    ? colorScheme.inversePrimary
-    : colorScheme.primary;
-      final gestureProgressColor = colorScheme.isLight
-    ? colorScheme.inversePrimary
-    : colorScheme.primary;
+        ? colorScheme.inversePrimary
+        : colorScheme.primary;
+    final gestureProgressColor = colorScheme.isLight
+        ? colorScheme.inversePrimary
+        : colorScheme.primary;
     late final thumbGlowColor = primary.withAlpha(80);
     late final bufferedBarColor = primary.withValues(alpha: 0.4);
-    final seekTimeToastFontSize =
-        plPlayerController.seekTimeToastFontSize;
+    final seekTimeToastFontSize = plPlayerController.seekTimeToastFontSize;
     final seekTimeToastTextStyle = TextStyle(
       color: Colors.white,
       fontSize: seekTimeToastFontSize,
@@ -1709,20 +1700,22 @@ void _handleProgressBarExpandedPointerDown(
     final longPressSpeedToastBorderRadius = BorderRadius.all(
       Radius.circular(longPressSpeedToastFontSize * 2.5),
     );
-      Widget buildLongPressSpeedStyleToast({
-  required Widget child,
-}) {
-  return Container(
-    padding: longPressSpeedToastPadding,
-    decoration: BoxDecoration(
-      color: const Color(0x88000000),
-      borderRadius: longPressSpeedToastBorderRadius,
-    ),
-    child: child,
-  );
-}
+    Widget buildLongPressSpeedStyleToast({
+      required Widget child,
+    }) {
+      return Container(
+        padding: longPressSpeedToastPadding,
+        decoration: BoxDecoration(
+          color: const Color(0x88000000),
+          borderRadius: longPressSpeedToastBorderRadius,
+        ),
+        child: child,
+      );
+    }
+
     final isLive = plPlayerController.isLive;
     final seekEnabled = plPlayerController.seekEnabled;
+
     /// 直播时移时，常驻进度条本身即为可拖动控制条
     final liveSeekBar = seekEnabled && plPlayerController.isLive;
     final showMpvOutputFps =
@@ -1752,7 +1745,8 @@ void _handleProgressBarExpandedPointerDown(
     Widget buildSeekTimeToast({required bool insidePreview}) {
       return Obx(() {
         final previewVisible = plPlayerController.showPreview.value;
-        final visible = plPlayerController.isSeeking.value &&
+        final visible =
+            plPlayerController.isSeeking.value &&
             (insidePreview
                 ? previewVisible
                 : !plPlayerController.seekTimeInPreview || !previewVisible);
@@ -1791,30 +1785,32 @@ void _handleProgressBarExpandedPointerDown(
         );
       });
     }
-Widget buildRelativeSeekToast() {
-  return Obx(() {
-    final visible =
-        plPlayerController.seekTimeInPreview &&
-        plPlayerController.isSeeking.value &&
-        plPlayerController.isGestureSeeking.value;
 
-    final deltaSeconds =
-        plPlayerController.position.value -
-        plPlayerController.seekStartPosition.value;
+    Widget buildRelativeSeekToast() {
+      return Obx(() {
+        final visible =
+            plPlayerController.seekTimeInPreview &&
+            plPlayerController.isSeeking.value &&
+            plPlayerController.isGestureSeeking.value;
 
-    return AnimatedOpacity(
-      curve: Curves.easeInOut,
-      opacity: visible ? 1.0 : 0.0,
-      duration: const Duration(milliseconds: 150),
-      child: buildLongPressSpeedStyleToast(
-        child: Text(
-          _formatSignedSeekDelta(deltaSeconds),
-          style: longPressSpeedToastTextStyle,
-        ),
-      ),
-    );
-  });
-}
+        final deltaSeconds =
+            plPlayerController.position.value -
+            plPlayerController.seekStartPosition.value;
+
+        return AnimatedOpacity(
+          curve: Curves.easeInOut,
+          opacity: visible ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 150),
+          child: buildLongPressSpeedStyleToast(
+            child: Text(
+              _formatSignedSeekDelta(deltaSeconds),
+              style: longPressSpeedToastTextStyle,
+            ),
+          ),
+        );
+      });
+    }
+
     final verticalFullscreenBottomPadding =
         PlatformUtils.isMobile &&
             isFullScreen &&
@@ -1831,8 +1827,7 @@ Widget buildRelativeSeekToast() {
     }) {
       final normalized = (value / maxValue).clamp(0.0, 1.0).toDouble();
       final percent = (value * 100).round();
-      final useProgress =
-          plPlayerController.volumeBrightnessGestureProgressBar;
+      final useProgress = plPlayerController.volumeBrightnessGestureProgressBar;
       return Container(
         padding: EdgeInsets.symmetric(
           horizontal: useProgress ? 14 : 10,
@@ -1860,7 +1855,9 @@ Widget buildRelativeSeekToast() {
                         value: normalized,
                         minHeight: 6,
                         color: gestureProgressColor,
-backgroundColor: gestureProgressColor.withValues(alpha: 0.24),
+                        backgroundColor: gestureProgressColor.withValues(
+                          alpha: 0.24,
+                        ),
                         stopIndicatorColor: Colors.transparent,
                       ),
                     ),
@@ -1878,622 +1875,631 @@ backgroundColor: gestureProgressColor.withValues(alpha: 0.24),
     }
 
     final child = Listener(
-  behavior: HitTestBehavior.translucent,
-  onPointerDown: _handleProgressBarExpandedPointerDown,
-  child: Stack(
-    fit: StackFit.passthrough,
-    key: _playerKey,
-    children: <Widget>[
-        _videoWidget,
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _handleProgressBarExpandedPointerDown,
+      child: Stack(
+        fit: StackFit.passthrough,
+        key: _playerKey,
+        children: <Widget>[
+          _videoWidget,
 
-        if (widget.danmuWidget case final danmaku?)
-          Positioned.fill(top: 4, child: danmaku),
+          if (widget.danmuWidget case final danmaku?)
+            Positioned.fill(top: 4, child: danmaku),
 
-        if (!isLive)
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !plPlayerController.enableDragSubtitle,
+          if (!isLive)
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !plPlayerController.enableDragSubtitle,
+                child: Obx(
+                  () {
+                    plPlayerController.videoOutputRevision.value;
+                    final controller = plPlayerController.videoController!;
+                    return SubtitleView(
+                      key: ValueKey(controller),
+                      controller: controller,
+                      configuration: plPlayerController.subtitleConfig.value,
+                      enableDragSubtitle: plPlayerController.enableDragSubtitle,
+                      onUpdatePadding: plPlayerController.onUpdatePadding,
+                    );
+                  },
+                ),
+              ),
+            ),
+
+          if (plPlayerController.enableTapDm)
+            Obx(
+              () {
+                if (!plPlayerController.enableShowDanmaku.value) {
+                  return const SizedBox.shrink();
+                }
+                final dmOffset = _dmOffset.value;
+                if (dmOffset != null && _suspendedDm != null) {
+                  return _buildDmAction(_suspendedDm!, dmOffset);
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+
+          /// 长按倍速 toast
+          if (!isLive && plPlayerController.showLongPressSpeedToast)
+            IgnorePointer(
+              ignoring: true,
+              child: Align(
+                alignment: longPressSpeedToastAlignment,
+                child: Obx(
+                  () => AnimatedOpacity(
+                    curve: Curves.easeInOut,
+                    opacity: plPlayerController.longPressStatus.value
+                        ? 1.0
+                        : 0.0,
+                    duration: const Duration(milliseconds: 150),
+                    child: buildLongPressSpeedStyleToast(
+                      child: Obx(
+                        () => Text(
+                          '${plPlayerController.enableAutoLongPressSpeed ? (plPlayerController.longPressStatus.value ? plPlayerController.lastPlaybackSpeed : plPlayerController.playbackSpeed) * 2 : plPlayerController.longPressSpeed} 倍速中',
+                          style: longPressSpeedToastTextStyle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          /// 相对快进/快退时间 toast。
+          /// 仅在“当前时间浮窗集成到预览窗”开启时显示。
+          if (seekEnabled)
+            IgnorePointer(
+              ignoring: true,
+              child: Align(
+                alignment: longPressSpeedToastAlignment,
+                child: buildRelativeSeekToast(),
+              ),
+            ),
+
+          /// 独立时间进度 toast
+          /// 集成模式下，仅在本次操作没有预览窗时作为回退显示。
+          if (seekEnabled)
+            IgnorePointer(
+              ignoring: true,
+              child: Align(
+                alignment: seekTimeToastAlignment,
+                child: buildSeekTimeToast(insidePreview: false),
+              ),
+            ),
+
+          /// 音量🔊 控制条展示
+          IgnorePointer(
+            ignoring: true,
+            child: Align(
+              alignment: Alignment.center,
               child: Obx(
                 () {
-                  plPlayerController.videoOutputRevision.value;
-                  final controller = plPlayerController.videoController!;
-                  return SubtitleView(
-                    key: ValueKey(controller),
-                    controller: controller,
-                    configuration: plPlayerController.subtitleConfig.value,
-                    enableDragSubtitle: plPlayerController.enableDragSubtitle,
-                    onUpdatePadding: plPlayerController.onUpdatePadding,
+                  final volume = plPlayerController.volume.value;
+                  return AnimatedOpacity(
+                    curve: Curves.easeInOut,
+                    opacity: plPlayerController.volumeIndicator.value
+                        ? 1.0
+                        : 0.0,
+                    duration: const Duration(milliseconds: 150),
+                    child: gestureLevelIndicator(
+                      label: '音量',
+                      icon: volume == 0.0
+                          ? Icons.volume_off
+                          : volume < 0.5
+                          ? Icons.volume_down
+                          : Icons.volume_up,
+                      value: volume,
+                      maxValue: plPlayerController.maxVolume,
+                    ),
                   );
                 },
               ),
             ),
           ),
 
-        if (plPlayerController.enableTapDm)
-          Obx(
-            () {
-              if (!plPlayerController.enableShowDanmaku.value) {
-                return const SizedBox.shrink();
-              }
-              final dmOffset = _dmOffset.value;
-              if (dmOffset != null && _suspendedDm != null) {
-                return _buildDmAction(_suspendedDm!, dmOffset);
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-
-        /// 长按倍速 toast
-        if (!isLive && plPlayerController.showLongPressSpeedToast)
+          /// 亮度🌞 控制条展示
           IgnorePointer(
             ignoring: true,
             child: Align(
-              alignment: longPressSpeedToastAlignment,
+              alignment: Alignment.center,
               child: Obx(
                 () => AnimatedOpacity(
                   curve: Curves.easeInOut,
-                  opacity: plPlayerController.longPressStatus.value ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 150),
-                  child: buildLongPressSpeedStyleToast(
-  child: Obx(
-    () => Text(
-      '${plPlayerController.enableAutoLongPressSpeed ? (plPlayerController.longPressStatus.value ? plPlayerController.lastPlaybackSpeed : plPlayerController.playbackSpeed) * 2 : plPlayerController.longPressSpeed} 倍速中',
-      style: longPressSpeedToastTextStyle,
-    ),
-  ),
-),
-                ),
-              ),
-            ),
-          ),
-/// 相对快进/快退时间 toast。
-/// 仅在“当前时间浮窗集成到预览窗”开启时显示。
-if (seekEnabled)
-  IgnorePointer(
-    ignoring: true,
-    child: Align(
-      alignment: longPressSpeedToastAlignment,
-      child: buildRelativeSeekToast(),
-    ),
-  ),
-        /// 独立时间进度 toast
-        /// 集成模式下，仅在本次操作没有预览窗时作为回退显示。
-        if (seekEnabled)
-          IgnorePointer(
-            ignoring: true,
-            child: Align(
-              alignment: seekTimeToastAlignment,
-              child: buildSeekTimeToast(insidePreview: false),
-            ),
-          ),
-
-        /// 音量🔊 控制条展示
-        IgnorePointer(
-          ignoring: true,
-          child: Align(
-            alignment: Alignment.center,
-            child: Obx(
-              () {
-                final volume = plPlayerController.volume.value;
-                return AnimatedOpacity(
-                  curve: Curves.easeInOut,
-                  opacity: plPlayerController.volumeIndicator.value ? 1.0 : 0.0,
+                  opacity: _brightnessIndicator.value ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 150),
                   child: gestureLevelIndicator(
-                    label: '音量',
-                    icon: volume == 0.0
-                        ? Icons.volume_off
-                        : volume < 0.5
-                        ? Icons.volume_down
-                        : Icons.volume_up,
-                    value: volume,
-                    maxValue: plPlayerController.maxVolume,
+                    label: '亮度',
+                    icon: _brightnessValue.value < 1.0 / 3.0
+                        ? Icons.brightness_low
+                        : _brightnessValue.value < 2.0 / 3.0
+                        ? Icons.brightness_medium
+                        : Icons.brightness_high,
+                    value: _brightnessValue.value,
+                    maxValue: 1,
                   ),
-                );
-              },
-            ),
-          ),
-        ),
-
-        /// 亮度🌞 控制条展示
-        IgnorePointer(
-          ignoring: true,
-          child: Align(
-            alignment: Alignment.center,
-            child: Obx(
-              () => AnimatedOpacity(
-                curve: Curves.easeInOut,
-                opacity: _brightnessIndicator.value ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 150),
-                child: gestureLevelIndicator(
-                  label: '亮度',
-                  icon: _brightnessValue.value < 1.0 / 3.0
-                      ? Icons.brightness_low
-                      : _brightnessValue.value < 2.0 / 3.0
-                      ? Icons.brightness_medium
-                      : Icons.brightness_high,
-                  value: _brightnessValue.value,
-                  maxValue: 1,
                 ),
               ),
             ),
           ),
-        ),
 
-        // 头部、底部控制条
-        Positioned.fill(
-          top: -1,
-          bottom: -1,
-          child: ClipRect(
-            child: RepaintBoundary(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  AppBarAni(
-                    isTop: true,
-                    controller: _animationController,
-                    isFullScreen: isFullScreen,
-                    removeSafeArea: plPlayerController.removeSafeArea,
-                    gradientExtent:
-                        plPlayerController.playerControlBarGradientExtent,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.only(
-                            bottom: mpvOutputFpsBottomSpace,
+          // 头部、底部控制条
+          Positioned.fill(
+            top: -1,
+            bottom: -1,
+            child: ClipRect(
+              child: RepaintBoundary(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AppBarAni(
+                      isTop: true,
+                      controller: _animationController,
+                      isFullScreen: isFullScreen,
+                      removeSafeArea: plPlayerController.removeSafeArea,
+                      gradientExtent:
+                          plPlayerController.playerControlBarGradientExtent,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: mpvOutputFpsBottomSpace,
+                            ),
+                            child: plPlayerController.isDesktopPip
+                                ? GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onPanStart: (_) =>
+                                        windowManager.startDragging(),
+                                    child: widget.headerControl,
+                                  )
+                                : widget.headerControl,
                           ),
-                          child: plPlayerController.isDesktopPip
-                              ? GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onPanStart: (_) =>
-                                      windowManager.startDragging(),
-                                  child: widget.headerControl,
-                                )
-                              : widget.headerControl,
-                        ),
-                        if (showMpvOutputFps)
-                          Positioned(
-                            top:
-                                42 *
-                                plPlayerController
-                                    .playerControlBarThicknessScale,
-                            left:
-                                plPlayerController
-                                    .playerControlHorizontalPadding -
-                                8,
-                            child: IgnorePointer(
-                              child: Obx(
-                                () => Row(
-                                  spacing: 4,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      width: 56,
-                                      child: Text(
-                                        _mpvOutputFps.value,
-                                        textAlign: TextAlign.center,
+                          if (showMpvOutputFps)
+                            Positioned(
+                              top:
+                                  42 *
+                                  plPlayerController
+                                      .playerControlBarThicknessScale,
+                              left:
+                                  plPlayerController
+                                      .playerControlHorizontalPadding -
+                                  8,
+                              child: IgnorePointer(
+                                child: Obx(
+                                  () => Row(
+                                    spacing: 4,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 56,
+                                        child: Text(
+                                          _mpvOutputFps.value,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                          style: mpvStatsTextStyle,
+                                        ),
+                                      ),
+                                      Text(
+                                        '已丢帧 ${_mpvDroppedFrames.value}',
                                         maxLines: 1,
                                         style: mpvStatsTextStyle,
                                       ),
-                                    ),
-                                    Text(
-                                      '已丢帧 ${_mpvDroppedFrames.value}',
-                                      maxLines: 1,
-                                      style: mpvStatsTextStyle,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  AppBarAni(
-                    isTop: false,
-                    controller: _animationController,
-                    isFullScreen: isFullScreen,
-                    removeSafeArea: plPlayerController.removeSafeArea,
-                    bottomPadding: verticalFullscreenBottomPadding,
-                    gradientExtent:
-                        plPlayerController.playerControlBarGradientExtent,
-                    child:
-                        widget.bottomControl ??
-                        BottomControl(
-                          maxWidth: maxWidth,
-                          isFullScreen: isFullScreen,
-                          controller: plPlayerController,
-                          videoDetailController: videoDetailController,
-                          progressBarKey: _progressBarKey,
-                          buildBottomControl: () => buildBottomControl(
-                            videoDetailController,
-                            maxWidth > maxHeight,
+                    AppBarAni(
+                      isTop: false,
+                      controller: _animationController,
+                      isFullScreen: isFullScreen,
+                      removeSafeArea: plPlayerController.removeSafeArea,
+                      bottomPadding: verticalFullscreenBottomPadding,
+                      gradientExtent:
+                          plPlayerController.playerControlBarGradientExtent,
+                      child:
+                          widget.bottomControl ??
+                          BottomControl(
+                            maxWidth: maxWidth,
+                            isFullScreen: isFullScreen,
+                            controller: plPlayerController,
+                            videoDetailController: videoDetailController,
+                            progressBarKey: _progressBarKey,
+                            buildBottomControl: () => buildBottomControl(
+                              videoDetailController,
+                              maxWidth > maxHeight,
+                            ),
                           ),
-                        ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
 
-        // Positioned(
-        //   right: 25,
-        //   top: 125,
-        //   child: FilledButton.tonal(
-        //     onPressed: () {
-        //       transformationController.value = Matrix4.identity()
-        //         ..translate(0.5, 0.5)
-        //         ..scale(0.5)
-        //         ..translate(-0.5, -0.5);
+          // Positioned(
+          //   right: 25,
+          //   top: 125,
+          //   child: FilledButton.tonal(
+          //     onPressed: () {
+          //       transformationController.value = Matrix4.identity()
+          //         ..translate(0.5, 0.5)
+          //         ..scale(0.5)
+          //         ..translate(-0.5, -0.5);
 
-        //       showRestoreScaleBtn.value = true;
-        //     },
-        //     child: const Text('scale'),
-        //   ),
-        // ),
-        Obx(
-          () =>
-              showRestoreScaleBtn.value && plPlayerController.showControls.value
-              ? Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 95),
-                    child: FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: colorScheme.secondaryContainer
-                            .withValues(alpha: 0.8),
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(15),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(6),
-                          ),
-                        ),
-                      ),
-                      onPressed: () async {
-                        showRestoreScaleBtn.value = false;
-                        final animController = AnimationController(
-                          vsync: this,
-                          duration: const Duration(milliseconds: 255),
-                        );
-                        final anim = animController.drive(
-                          Matrix4Tween(
-                            begin: _transformationController.value,
-                            end: Matrix4.identity(),
-                          ).chain(CurveTween(curve: Curves.easeOut)),
-                        );
-                        void listener() {
-                          _transformationController.value = anim.value;
-                        }
-
-                        animController.addListener(listener);
-                        await animController.forward(from: 0);
-                        animController
-                          ..removeListener(listener)
-                          ..dispose();
-                      },
-                      child: const Text('还原屏幕'),
-                    ),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-
-        /// 进度条 live模式下禁用
-        if (seekEnabled)
-          Positioned(
-            bottom: -2.2,
-            left: 0,
-            right: 0,
-            child: Obx(
-              () {
-                final showControls = plPlayerController.showControls.value;
-                final bool offstage;
-                switch (plPlayerController.progressType) {
-                  case .alwaysShow:
-                    offstage = showControls;
-                  case .alwaysHide:
-                    if (!plPlayerController.isSeeking.value) {
-                      return const SizedBox.shrink();
-                    }
-                    offstage = showControls;
-                  case .onlyShowFullScreen:
-                    offstage =
-                        showControls ||
-                        (!isFullScreen && !plPlayerController.isSeeking.value);
-                  case .onlyHideFullScreen:
-                    offstage =
-                        showControls ||
-                        (isFullScreen && !plPlayerController.isSeeking.value);
-                }
-                return Offstage(
-                  offstage: offstage,
-                  child: Stack(
-                    clipBehavior: Clip.none,
+          //       showRestoreScaleBtn.value = true;
+          //     },
+          //     child: const Text('scale'),
+          //   ),
+          // ),
+          Obx(
+            () =>
+                showRestoreScaleBtn.value &&
+                    plPlayerController.showControls.value
+                ? Align(
                     alignment: Alignment.bottomCenter,
-                    children: [
-                      Obx(
-                        () => ProgressBar(
-                          key: _collapsedProgressBarKey,
-                          progress: plPlayerController.position.value,
-                          buffered: plPlayerController.buffered.value,
-                          total: plPlayerController.duration.value,
-                          progressBarColor: primary,
-                          baseBarColor: const Color(0x33FFFFFF),
-                          bufferedBarColor: bufferedBarColor,
-                          thumbColor: primary,
-                          thumbGlowColor: thumbGlowColor,
-                          barHeight: liveSeekBar ? 5 : 3.5,
-                          thumbRadius: liveSeekBar ? 5 : 2.5,
-                          verticalTouchPadding: liveSeekBar ? 16 : 0,
-                          onDragStart: liveSeekBar ? (details) {} : null,
-                          onDragUpdate: liveSeekBar
-                              ? (details) {
-                                  final total = plPlayerController
-                                      .duration
-                                      .value;
-                                  if (total > 0) {
-                                    plPlayerController.position.value = details
-                                        .seconds
-                                        .clamp(0, total);
-                                  }
-                                }
-                              : null,
-                          onSeek: liveSeekBar
-                              ? (milliseconds) {
-                                  plPlayerController.seekTo(
-                                    Duration(milliseconds: milliseconds),
-                                    isSeek: false,
-                                  );
-                                }
-                              : null,
-                        ),
-                      ),
-                      if (plPlayerController.enableBlock &&
-                          (widget.videoDetailController?.segmentProgressList
-                                  .isNotEmpty ??
-                              false))
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0.75,
-                          child: SegmentProgressBar(
-                            segments: videoDetailController.segmentProgressList,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 95),
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          backgroundColor: colorScheme.secondaryContainer
+                              .withValues(alpha: 0.8),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(15),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(6),
+                            ),
                           ),
                         ),
-                      if (plPlayerController.showViewPoints &&
-                          (widget.videoDetailController?.viewPointList
-                                  .isNotEmpty ??
-                              false) &&
-                          videoDetailController.showVP.value)
-                        Padding(
-                          padding: const .only(bottom: 4.25),
-                          child: ViewPointSegmentProgressBar(
-                            segments: videoDetailController.viewPointList,
-                            progress: plPlayerController.duration.value <= 0
-                                ? 0.0
-                                : plPlayerController.position.value /
-                                      plPlayerController.duration.value,
-                            onSeek: PlatformUtils.isMobile
-                                ? (position) {
-                                    if (!plPlayerController
-                                        .controlsLock
-                                        .value) {
-                                      plPlayerController.seekTo(
-                                        position,
-                                        isSeek: false,
-                                      );
+                        onPressed: () async {
+                          showRestoreScaleBtn.value = false;
+                          final animController = AnimationController(
+                            vsync: this,
+                            duration: const Duration(milliseconds: 255),
+                          );
+                          final anim = animController.drive(
+                            Matrix4Tween(
+                              begin: _transformationController.value,
+                              end: Matrix4.identity(),
+                            ).chain(CurveTween(curve: Curves.easeOut)),
+                          );
+                          void listener() {
+                            _transformationController.value = anim.value;
+                          }
+
+                          animController.addListener(listener);
+                          await animController.forward(from: 0);
+                          animController
+                            ..removeListener(listener)
+                            ..dispose();
+                        },
+                        child: const Text('还原屏幕'),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+
+          /// 进度条 live模式下禁用
+          if (seekEnabled)
+            Positioned(
+              bottom: -2.2,
+              left: 0,
+              right: 0,
+              child: Obx(
+                () {
+                  final showControls = plPlayerController.showControls.value;
+                  final bool offstage;
+                  switch (plPlayerController.progressType) {
+                    case .alwaysShow:
+                      offstage = showControls;
+                    case .alwaysHide:
+                      if (!plPlayerController.isSeeking.value) {
+                        return const SizedBox.shrink();
+                      }
+                      offstage = showControls;
+                    case .onlyShowFullScreen:
+                      offstage =
+                          showControls ||
+                          (!isFullScreen &&
+                              !plPlayerController.isSeeking.value);
+                    case .onlyHideFullScreen:
+                      offstage =
+                          showControls ||
+                          (isFullScreen && !plPlayerController.isSeeking.value);
+                  }
+                  return Offstage(
+                    offstage: offstage,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Obx(
+                          () => ProgressBar(
+                            key: _collapsedProgressBarKey,
+                            progress: plPlayerController.position.value,
+                            buffered: plPlayerController.buffered.value,
+                            total: plPlayerController.duration.value,
+                            progressBarColor: primary,
+                            baseBarColor: const Color(0x33FFFFFF),
+                            bufferedBarColor: bufferedBarColor,
+                            thumbColor: primary,
+                            thumbGlowColor: thumbGlowColor,
+                            barHeight: liveSeekBar ? 5 : 3.5,
+                            thumbRadius: liveSeekBar ? 5 : 2.5,
+                            verticalTouchPadding: liveSeekBar ? 16 : 0,
+                            onDragStart: liveSeekBar ? (details) {} : null,
+                            onDragUpdate: liveSeekBar
+                                ? (details) {
+                                    final total =
+                                        plPlayerController.duration.value;
+                                    if (total > 0) {
+                                      plPlayerController.position.value =
+                                          details.seconds.clamp(0, total);
                                     }
+                                  }
+                                : null,
+                            onSeek: liveSeekBar
+                                ? (milliseconds) {
+                                    plPlayerController.seekTo(
+                                      Duration(milliseconds: milliseconds),
+                                      isSeek: false,
+                                    );
                                   }
                                 : null,
                           ),
                         ),
-                      if (plPlayerController.showDmChart &&
-                          (widget.videoDetailController?.showDmTrendChart
-                                  .value ??
-                              false))
-                        if (videoDetailController.dmTrend.value?.dataOrNull
-                            case final list?)
-                          buildDmChart(primary, list, videoDetailController),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-
-        if (seekEnabled && plPlayerController.showAnySeekPreview)
-          buildSeekPreviewWidget(
-            plPlayerController,
-            maxWidth,
-            maxHeight,
-            () => mounted,
-            (globalX) {
-              final renderBox =
-                  _playerKey.currentContext?.findRenderObject() as RenderBox?;
-              return renderBox
-                  ?.globalToLocal(Offset(globalX, 0))
-                  .dx;
-            },
-            () {
-  final progressBarBox = _visibleProgressBarRenderObject();
-  final playerBox =
-      _playerKey.currentContext?.findRenderObject() as RenderBox?;
-
-  if (progressBarBox == null ||
-      playerBox == null ||
-      !playerBox.hasSize) {
-    return null;
-  }
-
-  final globalCenter = progressBarBox.localToGlobal(
-    Offset(
-      0,
-      progressBarBox.size.height / 2,
-    ),
-  );
-
-  return playerBox.globalToLocal(globalCenter).dy;
-},
-            seekTimeOverlay: plPlayerController.seekTimeInPreview
-                ? buildSeekTimeToast(insidePreview: true)
-                : null,
-            seekTimeOverlayAlignment: seekTimeToastAlignment,
-          ),
-
-        if (isFullScreen || plPlayerController.isDesktopPip) ...[
-          // 锁
-          if (plPlayerController.showFsLockBtn)
-            ViewSafeArea(
-              right: false,
-              left: !plPlayerController.removeSafeArea,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionalTranslation(
-                  translation: const Offset(1, -0.4),
-                  child: Obx(
-                    () => Offstage(
-                      offstage: !plPlayerController.showControls.value,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: Obx(() {
-                          final controlsLock =
-                              plPlayerController.controlsLock.value;
-                          return ComBtn(
-                            tooltip: controlsLock ? '解锁' : '锁定',
-                            icon: controlsLock
-                                ? const Icon(
-                                    FontAwesomeIcons.lock,
-                                    size: 15,
-                                    color: Colors.white,
-                                  )
-                                : const Icon(
-                                    FontAwesomeIcons.lockOpen,
-                                    size: 15,
-                                    color: Colors.white,
-                                  ),
-                            onTap: () =>
-                                plPlayerController.onLockControl(!controlsLock),
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-          // 截图
-          if (plPlayerController.showFsScreenshotBtn)
-            ViewSafeArea(
-              left: false,
-              right: !plPlayerController.removeSafeArea,
-              child: Obx(
-                () => Align(
-                  alignment: Alignment.centerRight,
-                  child: FractionalTranslation(
-                    translation: const Offset(-1, -0.4),
-                    child: Offstage(
-                      offstage: !plPlayerController.showControls.value,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: ComBtn(
-                          tooltip: '截图',
-                          icon: const Icon(
-                            Icons.photo_camera,
-                            size: 20,
-                            color: Colors.white,
-                          ),
-                          onLongPress:
-                              (Platform.isAndroid || kDebugMode) && !isLive
-                              ? screenshotWebp
-                              : null,
-                          onTap: plPlayerController.takeScreenshot,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-
-        PlayerBufferingOverlay(controller: plPlayerController),
-
-        /// 点击 快进/快退
-        if (seekEnabled)
-          Obx(() {
-            final mountSeekBackwardButton =
-                plPlayerController.mountSeekBackwardButton.value;
-            final mountSeekForwardButton =
-                plPlayerController.mountSeekForwardButton.value;
-            return mountSeekBackwardButton || mountSeekForwardButton
-                ? Positioned.fill(
-                    child: Row(
-                      children: [
-                        if (mountSeekBackwardButton)
-                          Expanded(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: child,
-                              ),
-                              child: BackwardSeekIndicator(
-                                duration:
-                                    plPlayerController.fastForBackwardDuration,
-                                onSubmitted: (Duration value) {
-                                  plPlayerController
-                                    ..mountSeekBackwardButton.value = false
-                                    ..onBackward(value);
-                                },
-                              ),
+                        if (plPlayerController.enableBlock &&
+                            (widget
+                                    .videoDetailController
+                                    ?.segmentProgressList
+                                    .isNotEmpty ??
+                                false))
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0.75,
+                            child: SegmentProgressBar(
+                              segments:
+                                  videoDetailController.segmentProgressList,
                             ),
                           ),
-                        const Spacer(flex: 2),
-                        if (mountSeekForwardButton)
-                          Expanded(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: child,
-                              ),
-                              child: ForwardSeekIndicator(
-                                duration:
-                                    plPlayerController.fastForBackwardDuration,
-                                onSubmitted: (Duration value) {
-                                  plPlayerController
-                                    ..mountSeekForwardButton.value = false
-                                    ..onForward(value);
-                                },
-                              ),
+                        if (plPlayerController.showViewPoints &&
+                            (widget
+                                    .videoDetailController
+                                    ?.viewPointList
+                                    .isNotEmpty ??
+                                false) &&
+                            videoDetailController.showVP.value)
+                          Padding(
+                            padding: const .only(bottom: 4.25),
+                            child: ViewPointSegmentProgressBar(
+                              segments: videoDetailController.viewPointList,
+                              progress: plPlayerController.duration.value <= 0
+                                  ? 0.0
+                                  : plPlayerController.position.value /
+                                        plPlayerController.duration.value,
+                              onSeek: PlatformUtils.isMobile
+                                  ? (position) {
+                                      if (!plPlayerController
+                                          .controlsLock
+                                          .value) {
+                                        plPlayerController.seekTo(position);
+                                      }
+                                    }
+                                  : null,
                             ),
                           ),
+                        if (plPlayerController.showDmChart &&
+                            (widget
+                                    .videoDetailController
+                                    ?.showDmTrendChart
+                                    .value ??
+                                false))
+                          if (videoDetailController.dmTrend.value?.dataOrNull
+                              case final list?)
+                            buildDmChart(primary, list, videoDetailController),
                       ],
                     ),
-                  )
-                : const SizedBox.shrink();
-          }),
+                  );
+                },
+              ),
+            ),
 
-        if (widget.showPlayerInstanceStatusOverlay)
-          PlayerInstanceStatusOverlay(
-            controller: plPlayerController,
-            maxWidth: maxWidth,
-            maxHeight: maxHeight,
-          ),
-      ],
+          if (seekEnabled && plPlayerController.showAnySeekPreview)
+            buildSeekPreviewWidget(
+              plPlayerController,
+              maxWidth,
+              maxHeight,
+              () => mounted,
+              (globalX) {
+                final renderBox =
+                    _playerKey.currentContext?.findRenderObject() as RenderBox?;
+                return renderBox?.globalToLocal(Offset(globalX, 0)).dx;
+              },
+              () {
+                final progressBarBox = _visibleProgressBarRenderObject();
+                final playerBox =
+                    _playerKey.currentContext?.findRenderObject() as RenderBox?;
+
+                if (progressBarBox == null ||
+                    playerBox == null ||
+                    !playerBox.hasSize) {
+                  return null;
+                }
+
+                final globalCenter = progressBarBox.localToGlobal(
+                  Offset(
+                    0,
+                    progressBarBox.size.height / 2,
+                  ),
+                );
+
+                return playerBox.globalToLocal(globalCenter).dy;
+              },
+              seekTimeOverlay: plPlayerController.seekTimeInPreview
+                  ? buildSeekTimeToast(insidePreview: true)
+                  : null,
+              seekTimeOverlayAlignment: seekTimeToastAlignment,
+            ),
+
+          if (isFullScreen || plPlayerController.isDesktopPip) ...[
+            // 锁
+            if (plPlayerController.showFsLockBtn)
+              ViewSafeArea(
+                right: false,
+                left: !plPlayerController.removeSafeArea,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionalTranslation(
+                    translation: const Offset(1, -0.4),
+                    child: Obx(
+                      () => Offstage(
+                        offstage: !plPlayerController.showControls.value,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Color(0x45000000),
+                            borderRadius: BorderRadius.all(Radius.circular(8)),
+                          ),
+                          child: Obx(() {
+                            final controlsLock =
+                                plPlayerController.controlsLock.value;
+                            return ComBtn(
+                              tooltip: controlsLock ? '解锁' : '锁定',
+                              icon: controlsLock
+                                  ? const Icon(
+                                      FontAwesomeIcons.lock,
+                                      size: 15,
+                                      color: Colors.white,
+                                    )
+                                  : const Icon(
+                                      FontAwesomeIcons.lockOpen,
+                                      size: 15,
+                                      color: Colors.white,
+                                    ),
+                              onTap: () => plPlayerController.onLockControl(
+                                !controlsLock,
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+            // 截图
+            if (plPlayerController.showFsScreenshotBtn)
+              ViewSafeArea(
+                left: false,
+                right: !plPlayerController.removeSafeArea,
+                child: Obx(
+                  () => Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionalTranslation(
+                      translation: const Offset(-1, -0.4),
+                      child: Offstage(
+                        offstage: !plPlayerController.showControls.value,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Color(0x45000000),
+                            borderRadius: BorderRadius.all(Radius.circular(8)),
+                          ),
+                          child: ComBtn(
+                            tooltip: '截图',
+                            icon: const Icon(
+                              Icons.photo_camera,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                            onLongPress:
+                                (Platform.isAndroid || kDebugMode) && !isLive
+                                ? screenshotWebp
+                                : null,
+                            onTap: plPlayerController.takeScreenshot,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+
+          PlayerBufferingOverlay(controller: plPlayerController),
+
+          /// 点击 快进/快退
+          if (seekEnabled)
+            Obx(() {
+              final mountSeekBackwardButton =
+                  plPlayerController.mountSeekBackwardButton.value;
+              final mountSeekForwardButton =
+                  plPlayerController.mountSeekForwardButton.value;
+              return mountSeekBackwardButton || mountSeekForwardButton
+                  ? Positioned.fill(
+                      child: Row(
+                        children: [
+                          if (mountSeekBackwardButton)
+                            Expanded(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(begin: 0.0, end: 1.0),
+                                duration: const Duration(milliseconds: 500),
+                                builder: (context, value, child) => Opacity(
+                                  opacity: value,
+                                  child: child,
+                                ),
+                                child: BackwardSeekIndicator(
+                                  duration: plPlayerController
+                                      .fastForBackwardDuration,
+                                  onSubmitted: (Duration value) {
+                                    plPlayerController
+                                      ..mountSeekBackwardButton.value = false
+                                      ..onBackward(value);
+                                  },
+                                ),
+                              ),
+                            ),
+                          const Spacer(flex: 2),
+                          if (mountSeekForwardButton)
+                            Expanded(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(begin: 0.0, end: 1.0),
+                                duration: const Duration(milliseconds: 500),
+                                builder: (context, value, child) => Opacity(
+                                  opacity: value,
+                                  child: child,
+                                ),
+                                child: ForwardSeekIndicator(
+                                  duration: plPlayerController
+                                      .fastForBackwardDuration,
+                                  onSubmitted: (Duration value) {
+                                    plPlayerController
+                                      ..mountSeekForwardButton.value = false
+                                      ..onForward(value);
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            }),
+
+          if (widget.showPlayerInstanceStatusOverlay)
+            PlayerInstanceStatusOverlay(
+              controller: plPlayerController,
+              maxWidth: maxWidth,
+              maxHeight: maxHeight,
+            ),
+        ],
       ),
     );
     if (PlatformUtils.isDesktop) {
@@ -2940,10 +2946,8 @@ if (seekEnabled)
                     Icons.gps_fixed_outlined,
                     color: Colors.white,
                   ),
-                  onTap: () => plPlayerController.seekTo(
-                    Duration(seconds: seekOffset),
-                    isSeek: false,
-                  ),
+                  onTap: () =>
+                      plPlayerController.seekTo(Duration(seconds: seekOffset)),
                 ),
             ],
             LiveDanmaku() => [

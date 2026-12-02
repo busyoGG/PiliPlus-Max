@@ -53,6 +53,7 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
     // 列表要让出顶栏（和 UP 面板）的高度，滚动时从它们背后经过。
     final double headerInset = HomeHeaderOverlay.insetOf(context);
     return refreshIndicator(
+      key: controller.refreshKey,
       onRefresh: onRefresh,
       edgeOffset: headerInset,
       child: CustomScrollView(

@@ -203,6 +203,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void _setPlayCallBack() {
     PlPlayerController.setPlayCallBack(
       playCallBack,
+      ownerTag: heroTag,
+      playOwner: (tag: heroTag, type: null),
     );
   }
 
@@ -1248,7 +1250,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         size: Size(width, height),
                       ),
                     ),
-              showEpisodes: ([dynamic a, dynamic b, dynamic c, dynamic d, dynamic e, dynamic f]) => showEpisodes(),
+              showEpisodes: ([
+                dynamic a,
+                dynamic b,
+                dynamic c,
+                dynamic d,
+                dynamic e,
+                dynamic f,
+              ]) => showEpisodes(),
               showViewPoints: showViewPoints,
             ),
     ),

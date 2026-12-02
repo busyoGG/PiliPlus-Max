@@ -102,8 +102,7 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     title: 'App 中文字体',
-    getSubtitle: () =>
-        '当前：${LocalFontManager.selectionLabel(.appChinese)}',
+    getSubtitle: () => '当前：${LocalFontManager.selectionLabel(.appChinese)}',
     leading: const Icon(Icons.translate),
     onTap: (context, setState) => showLocalFontSetting(
       context,
@@ -116,8 +115,7 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     title: 'App 英文字体',
-    getSubtitle: () =>
-        '当前：${LocalFontManager.selectionLabel(.appEnglish)}',
+    getSubtitle: () => '当前：${LocalFontManager.selectionLabel(.appEnglish)}',
     leading: const Icon(Icons.font_download_outlined),
     onTap: (context, setState) => showLocalFontSetting(
       context,
@@ -232,8 +230,7 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     leading: const Icon(Icons.rounded_corner),
     title: '卡片圆角半径',
-    getSubtitle: () =>
-        '当前：${Pref.cardRadius.toStringAsFixed(0)}dp（0为直角）',
+    getSubtitle: () => '当前：${Pref.cardRadius.toStringAsFixed(0)}dp（0为直角）',
     onTap: _showCardRadiusDialog,
   ),
   SwitchModel(
@@ -246,8 +243,7 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     title: '首页卡片播放量与弹幕数间距',
-    getSubtitle: () =>
-        '当前：${Pref.recommendStatSpacing.toStringAsFixed(0)}dp',
+    getSubtitle: () => '当前：${Pref.recommendStatSpacing.toStringAsFixed(0)}dp',
     leading: const Icon(Icons.space_bar),
     onTap: _showRecommendStatSpacingDialog,
   ),
@@ -477,13 +473,13 @@ List<SettingsModel> get styleSettings => [
     onTap: _showSpringDialog,
   ),
   NormalModel(
-  title: '页面上下滚动惯性',
-  getSubtitle: () =>
-      '惯性：${Pref.verticalScrollInertiaScale.toStringAsFixed(2)}×；'
-      '减速度：${Pref.verticalScrollDecelerationScale.toStringAsFixed(2)}×',
-  leading: const Icon(Icons.swap_vert),
-  onTap: _showVerticalScrollPhysicsDialog,
-),
+    title: '页面上下滚动惯性',
+    getSubtitle: () =>
+        '惯性：${Pref.verticalScrollInertiaScale.toStringAsFixed(2)}×；'
+        '减速度：${Pref.verticalScrollDecelerationScale.toStringAsFixed(2)}×',
+    leading: const Icon(Icons.swap_vert),
+    onTap: _showVerticalScrollPhysicsDialog,
+  ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed(
       '/barSetting',
@@ -512,8 +508,7 @@ List<SettingsModel> get styleSettings => [
   ),
   NormalModel(
     title: '评论区评论行距',
-    getSubtitle: () =>
-        '当前：${Pref.replyLineSpacingScale.toStringAsFixed(2)}倍',
+    getSubtitle: () => '当前：${Pref.replyLineSpacingScale.toStringAsFixed(2)}倍',
     leading: const Icon(Icons.format_line_spacing),
     onTap: _showReplyLineSpacingDialog,
   ),
@@ -1208,8 +1203,7 @@ Future<void> _showLegacyBottomBarBottomPaddingDialog(
             max: 48,
             divisions: 48,
             label: '${value.toStringAsFixed(0)}dp',
-            onChanged: (newValue) =>
-                setDialogState(() => value = newValue),
+            onChanged: (newValue) => setDialogState(() => value = newValue),
           ),
         ),
         actions: [
@@ -1301,23 +1295,23 @@ Future<void> _showVerticalScrollPhysicsDialog(
   final res = await showDialog<(double, double)>(
     context: context,
     builder: (context) => DualSliderDialog(
-  title: const Text('页面上下滚动惯性'),
-  value1: Pref.verticalScrollInertiaScale,
-  value2: Pref.verticalScrollDecelerationScale,
-  description1: const Text(
-    '惯性距离倍率（通过缩放松手速度实现，越大通常滑得越远）',
-  ),
-  description2: const Text(
-    '减速度倍率（越大速度衰减越快，越早停止）',
-  ),
-  min: 0.5,
-  max: 2.0,
-  divisions: 30,
-  min2: 0.05,
-  divisions2: 39,
-  suffix: '×',
-  precise: 2,
-),
+      title: const Text('页面上下滚动惯性'),
+      value1: Pref.verticalScrollInertiaScale,
+      value2: Pref.verticalScrollDecelerationScale,
+      description1: const Text(
+        '惯性距离倍率（通过缩放松手速度实现，越大通常滑得越远）',
+      ),
+      description2: const Text(
+        '减速度倍率（越大速度衰减越快，越早停止）',
+      ),
+      min: 0.5,
+      max: 2.0,
+      divisions: 30,
+      min2: 0.05,
+      divisions2: 39,
+      suffix: '×',
+      precise: 2,
+    ),
   );
 
   if (res != null) {

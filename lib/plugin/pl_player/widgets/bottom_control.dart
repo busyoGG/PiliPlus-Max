@@ -35,30 +35,30 @@ class BottomControl extends StatelessWidget {
       (isFullScreen || controller.showSeekPreviewInNonFullscreen);
 
   void onDragStart(ThumbDragDetails duration) {
-  feedBack();
+    feedBack();
 
-  // 必须先记录原始播放位置，再把 position 改成拖动目标位置。
-  controller
-    ..onSeekStart()
-    ..position.value = duration.seconds;
+    // 必须先记录原始播放位置，再把 position 改成拖动目标位置。
+    controller
+      ..onSeekStart()
+      ..position.value = duration.seconds;
 
-  if (_canShowPreview) {
-    controller.updatePreviewIndex(
-      duration.seconds,
-      globalX: controller.seekPreviewFollowSlider
-          ? duration.globalPosition.dx
-          : null,
-    );
+    if (_canShowPreview) {
+      controller.updatePreviewIndex(
+        duration.seconds,
+        globalX: controller.seekPreviewFollowSlider
+            ? duration.globalPosition.dx
+            : null,
+      );
+    }
   }
-}
 
   void onDragUpdate(ThumbDragDetails duration) {
     if (_canShowPreview) {
       controller.updatePreviewIndex(
         duration.seconds,
         globalX: controller.seekPreviewFollowSlider
-    ? duration.globalPosition.dx
-    : null,
+            ? duration.globalPosition.dx
+            : null,
       );
     }
     controller.position.value = duration.seconds;
@@ -117,10 +117,8 @@ class BottomControl extends StatelessWidget {
     final thumbRadius =
         (officialTimeStyle ? (compact ? 5.0 : 6.0) : 7.0) *
         controller.playerProgressThumbScale;
-    final thumbGlowRadius = officialTimeStyle
-        ? (compact ? 18.0 : 22.0)
-        : 25.0;
-    
+    final thumbGlowRadius = officialTimeStyle ? (compact ? 18.0 : 22.0) : 25.0;
+
     final overlayOffset = 7.0 - thumbRadius;
 
     Widget buildProgressTime(
@@ -142,79 +140,78 @@ class BottomControl extends StatelessWidget {
     }
 
     Widget buildProgressStack() => Stack(
-  clipBehavior: Clip.none,
-  alignment: Alignment.bottomCenter,
-  children: [
-    // 章节条先绘制，放在播放进度条的层级下面。
-    if (controller.showViewPoints &&
-        videoDetailController.viewPointList.isNotEmpty &&
-        videoDetailController.showVP.value)
-      Padding(
-        padding: EdgeInsets.only(bottom: 8.75 - overlayOffset),
-        child: Obx(
-          () => ViewPointSegmentProgressBar(
-            segments: videoDetailController.viewPointList,
-            progress: controller.duration.value <= 0
-                ? 0.0
-                : controller.position.value / controller.duration.value,
-            onSeek: PlatformUtils.isDesktop
-                ? (position) => controller.seekTo(
-                    position,
-                    isSeek: false,
-                  )
-                : null,
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
+      children: [
+        // 章节条先绘制，放在播放进度条的层级下面。
+        if (controller.showViewPoints &&
+            videoDetailController.viewPointList.isNotEmpty &&
+            videoDetailController.showVP.value)
+          Padding(
+            padding: EdgeInsets.only(bottom: 8.75 - overlayOffset),
+            child: Obx(
+              () => ViewPointSegmentProgressBar(
+                segments: videoDetailController.viewPointList,
+                progress: controller.duration.value <= 0
+                    ? 0.0
+                    : controller.position.value / controller.duration.value,
+                onSeek: PlatformUtils.isDesktop
+                    ? (position) => controller.seekTo(
+                        position,
+                        isSeek: false,
+                      )
+                    : null,
+              ),
+            ),
+          ),
+
+        // 播放进度条在章节条之后绘制，因此位于章节条上层，
+        // 并在重叠区域优先获得触摸事件。
+        Obx(
+          () => ProgressBar(
+            key: progressBarKey,
+            progress: controller.position.value,
+            buffered: controller.buffered.value,
+            total: controller.duration.value,
+            progressBarColor: primary,
+            baseBarColor: const Color(0x33FFFFFF),
+            bufferedBarColor: bufferedBarColor,
+            thumbColor: primary,
+            thumbGlowColor: thumbGlowColor,
+            barHeight: barHeight,
+            thumbRadius: thumbRadius,
+            thumbGlowRadius: thumbGlowRadius,
+            verticalTouchPadding: controller.playerProgressBarTouchPadding,
+
+            onDragStart: onDragStart,
+            onDragUpdate: onDragUpdate,
+            onSeek: onSeek,
           ),
         ),
-      ),
 
-    // 播放进度条在章节条之后绘制，因此位于章节条上层，
-    // 并在重叠区域优先获得触摸事件。
-    Obx(
-      () => ProgressBar(
-        key: progressBarKey,
-        progress: controller.position.value,
-        buffered: controller.buffered.value,
-        total: controller.duration.value,
-        progressBarColor: primary,
-        baseBarColor: const Color(0x33FFFFFF),
-        bufferedBarColor: bufferedBarColor,
-        thumbColor: primary,
-        thumbGlowColor: thumbGlowColor,
-        barHeight: barHeight,
-        thumbRadius: thumbRadius,
-        thumbGlowRadius: thumbGlowRadius,
-        verticalTouchPadding:
-        controller.playerProgressBarTouchPadding,
+        // 分段屏蔽条不处理手势，可以继续显示在播放进度条上。
+        if (controller.enableBlock &&
+            videoDetailController.segmentProgressList.isNotEmpty)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 5.25 - overlayOffset,
+            child: SegmentProgressBar(
+              segments: videoDetailController.segmentProgressList,
+            ),
+          ),
 
-        onDragStart: onDragStart,
-        onDragUpdate: onDragUpdate,
-        onSeek: onSeek,
-      ),
-    ),
-
-    // 分段屏蔽条不处理手势，可以继续显示在播放进度条上。
-    if (controller.enableBlock &&
-        videoDetailController.segmentProgressList.isNotEmpty)
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 5.25 - overlayOffset,
-        child: SegmentProgressBar(
-          segments: videoDetailController.segmentProgressList,
-        ),
-      ),
-
-    // 弹幕趋势图同样不处理拖动手势，保持原来的视觉层级。
-    if (videoDetailController.showDmTrendChart.value)
-      if (videoDetailController.dmTrend.value?.dataOrNull case final list?)
-        buildDmChart(
-          primary,
-          list,
-          videoDetailController,
-          4.5 - overlayOffset,
-        ),
-  ],
-);
+        // 弹幕趋势图同样不处理拖动手势，保持原来的视觉层级。
+        if (videoDetailController.showDmTrendChart.value)
+          if (videoDetailController.dmTrend.value?.dataOrNull case final list?)
+            buildDmChart(
+              primary,
+              list,
+              videoDetailController,
+              4.5 - overlayOffset,
+            ),
+      ],
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
