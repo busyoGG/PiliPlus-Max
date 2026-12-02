@@ -37,6 +37,7 @@ List<Widget> dynContent(
         theme: theme,
         context,
         idStr: item.idStr,
+        authorMid: item.modules.moduleAuthor?.mid,
         additional: additional,
         floor: floor,
       ),

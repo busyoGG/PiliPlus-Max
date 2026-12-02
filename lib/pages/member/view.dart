@@ -13,6 +13,8 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/services/live_calendar_service.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/models_new/live/live_medal_wall/data.dart';
 import 'package:PiliPlus/models_new/space/space/reservation_card_list.dart';
 import 'package:PiliPlus/pages/coin_log/controller.dart';
@@ -221,17 +223,37 @@ class _MemberPageState extends State<MemberPage> {
                   builder: (context) {
                     Widget trailing = FilledButton.tonal(
                       onPressed: () async {
+                        LiveCalendarService.trace(
+                          'member.tap following=${e.isFollow} start=${e.livePlanStartTime}',
+                        );
                         final isFollow = e.isFollow;
+                        final calendarAccountId = Accounts.main.mid.toString();
                         final res = await UserHttp.spaceReserve(
                           sid: e.sid!,
                           isFollow: isFollow,
+                        );
+                        LiveCalendarService.trace(
+                          'member.response success=${res.isSuccess}',
                         );
                         if (res.isSuccess) {
                           e
                             ..total += isFollow ? -1 : 1
                             ..isFollow = !isFollow;
-                          if (!context.mounted) return;
-                          (context as Element).markNeedsBuild();
+                          if (context.mounted) {
+                            (context as Element).markNeedsBuild();
+                          }
+                          await LiveCalendarService.onReservationChanged(
+                            reserveId: e.sid,
+                            accountId: calendarAccountId,
+                            subscribed: e.isFollow,
+                            title: e.name,
+                            authorMid: _userController.mid,
+                            startSeconds: e.livePlanStartTime,
+                            liveHint: (e.livePlanStartTime ?? 0) > 0,
+                            url: e.dynamicId == null
+                                ? null
+                                : 'https://t.bilibili.com/${e.dynamicId}',
+                          );
                         } else {
                           res.toast();
                         }

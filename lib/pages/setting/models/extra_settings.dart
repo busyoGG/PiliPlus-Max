@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' show max;
 
+import 'package:PiliPlus/services/live_calendar_service.dart';
+
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -81,6 +83,14 @@ List<SettingsModel> get extraSettings => [
       onTap: _showDownPathDialog,
     ),
   ],
+  if (LiveCalendarService.supported)
+    SwitchModel(
+      title: '直播预约同步系统日历',
+      subtitle: '仅同步开启后在本应用新预约的直播，提前 10 分钟提醒；取消时删除对应日程，不导入已有预约',
+      leading: const Icon(Icons.event_available_outlined),
+      setKey: SettingBoxKey.liveCalendarSync,
+      defaultVal: false,
+    ),
   NormalModel(
     title: '历史记录自动归档',
     subtitle: '增量备份官方记录并扩展本地历史搜索',
@@ -293,7 +303,7 @@ List<SettingsModel> get extraSettings => [
     onTap: _showTouchSlopDialog,
     leading: const Icon(Icons.pan_tool_alt_outlined),
   ),
-      NormalModel(
+  NormalModel(
     title: '横向标签页快滑速度阈值',
     getSubtitle: () =>
         '当前：${Pref.tabSwipeVelocityThreshold.toStringAsFixed(0)} dp/s'
@@ -370,8 +380,7 @@ List<SettingsModel> get extraSettings => [
   ),
   NormalModel(
     title: '进度浮窗字体大小',
-    getSubtitle: () =>
-        '当前：${Pref.seekTimeToastFontSize.toStringAsFixed(1)}dp',
+    getSubtitle: () => '当前：${Pref.seekTimeToastFontSize.toStringAsFixed(1)}dp',
     leading: const Icon(Icons.format_size_outlined),
     onTap: (context, setState) => _showGestureSliderDialog(
       context,
@@ -834,8 +843,7 @@ List<SettingsModel> get extraSettings => [
   ),
   NormalModel(
     title: '最大缓存大小',
-    getSubtitle: () =>
-        '当前最大缓存大小: 「${Pref.maxCacheSize.formatSize}」',
+    getSubtitle: () => '当前最大缓存大小: 「${Pref.maxCacheSize.formatSize}」',
     leading: const Icon(Icons.delete_outlined),
     onTap: _showCacheDialog,
   ),

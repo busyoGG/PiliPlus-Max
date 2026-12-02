@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 	<dict>
+		<key>NSCalendarsUsageDescription</key>
+		<string>用于将您预约的直播添加到系统日历，并在取消预约时删除本应用创建的日程。</string>
+		<key>NSCalendarsFullAccessUsageDescription</key>
+		<string>用于查找、更新及删除本应用为直播预约创建的日程，避免重复添加；不会修改其他日程。</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

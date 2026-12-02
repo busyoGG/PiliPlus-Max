@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/http/dynamics.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/services/live_calendar_service.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
@@ -16,6 +18,7 @@ Widget? addWidget(
   required int floor,
   required ThemeData theme,
   required Object idStr,
+  int? authorMid,
   required DynamicAddModel additional,
 }) {
   final type = additional.type;
@@ -177,13 +180,24 @@ Widget? addWidget(
                               : btn.disable == 1
                               ? null
                               : () async {
+                                  LiveCalendarService.trace(
+                                    'dynamic.tap status=${btn.status} type=${btn.type}',
+                                  );
+                                  final calendarAccountId = Accounts.main.mid
+                                      .toString();
                                   final res = await DynamicsHttp.dynReserve(
                                     reserveId: reserve.rid,
                                     curBtnStatus: btn.status,
                                     dynamicIdStr: idStr,
                                     reserveTotal: reserve.reserveTotal,
                                   );
+                                  LiveCalendarService.trace(
+                                    'dynamic.response success=${res.isSuccess}',
+                                  );
                                   if (res case Success(:final response)) {
+                                    LiveCalendarService.trace(
+                                      'dynamic.final status=${response.finalBtnStatus} type=${btn.type}',
+                                    );
                                     reserve
                                       ..desc2?.text = response.descUpdate
                                       ..reserveTotal = response.reserveUpdate
@@ -191,6 +205,17 @@ Widget? addWidget(
                                           response.finalBtnStatus;
                                     if (context.mounted) {
                                       (context as Element?)?.markNeedsBuild();
+                                    }
+                                    final status = response.finalBtnStatus;
+                                    if (status != null && btn.type != null) {
+                                      await LiveCalendarService.onReservationChanged(
+                                        reserveId: reserve.rid,
+                                        accountId: calendarAccountId,
+                                        subscribed: status == btn.type,
+                                        title: reserve.title,
+                                        authorMid: authorMid,
+                                        url: 'https://t.bilibili.com/$idStr',
+                                      );
                                     }
                                   } else {
                                     res.toast();
