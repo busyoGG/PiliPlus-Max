@@ -70,6 +70,7 @@ class LiveTimeshiftServer {
     this.windowSeconds = 3600,
     this.maxSegmentAttempts = 6,
     this.maxDvrSeconds = 600,
+    this.requestTimeout = const Duration(seconds: 5),
   }) : sources = urls.map(LiveTimeshiftSource.new).toList() {
     final seen = <String>{};
     sources.retainWhere((s) => seen.add(s.toString()));
@@ -79,6 +80,7 @@ class LiveTimeshiftServer {
   final List<LiveTimeshiftSource> sources;
   final int windowSeconds;
   final int maxSegmentAttempts;
+  final Duration requestTimeout;
 
   /// 本地缓存能留多久（秒）。服务端没有回看窗口的房间靠它做回看。
   final int maxDvrSeconds;
@@ -97,6 +99,7 @@ class LiveTimeshiftServer {
   bool _probeDone = false;
 
   int _liveSeq = -1;
+  LiveTimeshiftSource? _playlistSource;
   int _windowSeconds = 0;
 
   /// 本地已缓存的历史长度（秒），上限 maxDvrSeconds。
@@ -221,9 +224,13 @@ class LiveTimeshiftServer {
         if (text == null) continue;
         final parsed = _parsePlaylist(text);
         if (parsed == null) continue;
-        _markHot(source);
         final last = parsed.lastSeq;
         _sourceSeq[source] = last;
+        // A lagging backup is not evidence that the active stream restarted.
+        // The active playlist source can still announce a genuine reset.
+        if (source != _playlistSource && last < _liveSeq) continue;
+        _playlistSource = source;
+        _markHot(source);
         if (_liveSeq >= 0) {
           final delta = last - _liveSeq;
           // 换流/断流后 seq 会跳变
@@ -477,25 +484,24 @@ class LiveTimeshiftServer {
   /// 取分片：优先命中最新的候选，失败换候选并重试一次（CDN 回源抖动很常见）。
   Future<Uint8List?> _fetchSegment(int seq) async {
     final back = _liveSeq - seq;
-    for (final source in _candidateSources()) {
-      // 赛事房间靠 tmshift 取历史分片；普通直播间 CDN 不认 tmshift，
-      // 探测出「没有服务端历史」之后直接取原地址，省掉一次必然 404 的回源。
+    final candidates = _candidateSources();
+    for (var attempt = 0; attempt < 2; attempt++) {
+      // Try another compatible CDN before retrying a slow host or URL form.
       final plainFirst = _probeDone && _windowSeconds == 0;
-      final urls = <String>[
-        source.segmentUrl(seq, timeshift: plainFirst ? null : back),
-      ];
-      if (back > 0) {
-        urls.add(source.segmentUrl(seq, timeshift: plainFirst ? back : null));
-      }
-      for (final url in urls) {
-        for (var attempt = 0; attempt < 2; attempt++) {
-          final bytes = await _get(url);
+      for (var form = 0; form < (back > 0 ? 2 : 1); form++) {
+        final plain = form == 0 ? plainFirst : !plainFirst;
+        for (final source in candidates) {
+          final bytes = await _get(
+            source.segmentUrl(seq, timeshift: plain ? null : back),
+          );
           if (bytes != null && _looksLikeFmp4(bytes)) {
             _markHot(source);
             return bytes;
           }
-          await Future<void>.delayed(const Duration(milliseconds: 120));
         }
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
       }
     }
     return null;
@@ -532,17 +538,22 @@ class LiveTimeshiftServer {
   Future<Uint8List?> _get(String url, {int maxBytes = 8 * 1024 * 1024}) async {
     final client = _client;
     if (client == null) return null;
-    try {
+    HttpClientRequest? pending;
+    var expired = false;
+    Future<Uint8List?> fetch() async {
       final request = await client.getUrl(Uri.parse(url));
+      pending = request;
+      if (expired) {
+        request.abort(const HttpException('Live CDN request timed out'));
+        return null;
+      }
       request.headers
         ..set(HttpHeaders.refererHeader, 'https://live.bilibili.com/')
         ..set(
           HttpHeaders.userAgentHeader,
           'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
         );
-      final response = await request.close().timeout(
-        const Duration(seconds: 10),
-      );
+      final response = await request.close();
       if (response.statusCode != HttpStatus.ok) {
         await response.drain<void>();
         return null;
@@ -556,6 +567,17 @@ class LiveTimeshiftServer {
       }
       final bytes = builder.takeBytes();
       return bytes.isEmpty ? null : bytes;
+    }
+
+    try {
+      return await fetch().timeout(
+        requestTimeout,
+        onTimeout: () {
+          expired = true;
+          pending?.abort(const HttpException('Live CDN request timed out'));
+          return null;
+        },
+      );
     } catch (_) {
       return null;
     }

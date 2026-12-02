@@ -27,6 +27,7 @@ import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/services/live_timeshift_start.dart';
 import 'package:PiliPlus/services/live_timeshift_server.dart';
+import 'package:PiliPlus/services/live_timeshift_sources.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/tcp/live.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -418,7 +419,7 @@ class LiveRoomController extends GetxController {
     );
     final liveUrl = VideoUtils.getLiveCdnUrl(item, index: liveUrlIndex);
     videoUrl = liveUrl;
-    final timeShift = _prepareTimeShift(liveUrl);
+    final timeShift = _prepareTimeShift(liveUrl, item);
     if (timeShift == null) {
       return playPlainLive();
     }
@@ -585,28 +586,16 @@ class LiveRoomController extends GetxController {
 
   LiveTimeshiftServer? _timeShiftServer;
 
-  /// 收集当前播放信息里所有 fmp4(HLS) 候选地址。
-  ///
-  /// 时移只对 fmp4 生效，且深历史分片只存在部分 (host, path) 组合上，
-  /// 所以候选越多成功率越高。
-  List<String> _collectFmp4Urls(List<Stream> streams) {
-    final urls = <String>[];
-    final hostOverride = VideoUtils.liveCdnUrl;
-    for (final s in streams) {
-      for (final f in s.format) {
-        if (f.formatName != 'fmp4') continue;
-        for (final c in f.codec) {
-          for (final ui in c.urlInfo) {
-            urls.add((hostOverride ?? ui.host) + c.baseUrl + ui.extra);
-          }
-        }
-      }
-    }
-    return urls;
-  }
+  /// 只收集同一编码、画质和流路径的 HLS 节点，避免分片与 init 混用。
+  List<String> _collectFmp4Urls(List<Stream> streams, CodecItem selected) =>
+      liveTimeshiftSources(
+        streams,
+        selected: selected,
+        hostOverride: VideoUtils.liveCdnUrl,
+      );
 
   /// 准备时移服务器；返回时移播放列表地址，null 表示走普通直播。
-  Future<String?>? _prepareTimeShift(String liveUrl) {
+  Future<String?>? _prepareTimeShift(String liveUrl, CodecItem selected) {
     if (!Pref.liveTimeShift) {
       debugPrint('[LiveTimeshift] skipped: preference off');
       return null;
@@ -617,7 +606,7 @@ class LiveRoomController extends GetxController {
       );
       return null;
     }
-    final urls = <String>{liveUrl, ..._collectFmp4Urls(stream)}.toList();
+    final urls = <String>{liveUrl, ..._collectFmp4Urls(stream, selected)}.toList();
     final previous = _timeShiftServer;
     _timeShiftServer = null;
     unawaited(previous?.dispose());
@@ -663,7 +652,7 @@ class LiveRoomController extends GetxController {
           unawaited(
             Future<void>.delayed(
               const Duration(milliseconds: 1500),
-              () => _augmentTimeShiftSources(server),
+              () => _augmentTimeShiftSources(server, selected),
             ),
           );
           return server.playlistUrl;
@@ -681,8 +670,11 @@ class LiveRoomController extends GetxController {
         );
   }
 
-  /// 多抓几次 playinfo，换出新 CDN 节点/路径，提高深历史命中率。
-  Future<void> _augmentTimeShiftSources(LiveTimeshiftServer server) async {
+  /// 补充同一条流的 CDN 节点，不混入其它路径的序号空间。
+  Future<void> _augmentTimeShiftSources(
+    LiveTimeshiftServer server,
+    CodecItem selected,
+  ) async {
     if (server.probeDone && server.serverWindowSeconds <= 0) {
       // 服务端没有深历史时多抓 playinfo 只会白耗流量
       debugPrint('[LiveTimeshift] 无可回看历史，跳过补充候选源');
@@ -694,7 +686,7 @@ class LiveRoomController extends GetxController {
       if (res case Success(:final response)) {
         final playurl = response.playurlInfo?.playurl;
         if (playurl == null) continue;
-        final urls = _collectFmp4Urls(playurl.stream);
+        final urls = _collectFmp4Urls(playurl.stream, selected);
         if (urls.isNotEmpty) server.addSources(urls);
       } else {
         return;

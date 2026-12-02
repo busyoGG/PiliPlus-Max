@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -11,6 +12,11 @@ class _FakeCdn {
 
   int liveSeq;
   int segmentHits = 0;
+  bool failPlaylist = false;
+  int? heldSegment;
+  int heldStatus = HttpStatus.ok;
+  final heldResponses = <HttpResponse>[];
+  final heldRequest = Completer<void>();
   final List<String> timeshiftParams = [];
   HttpServer? _server;
 
@@ -28,6 +34,11 @@ class _FakeCdn {
       final response = request.response;
       final path = request.uri.path;
       if (path.endsWith('index.m3u8')) {
+        if (failPlaylist) {
+          response.statusCode = HttpStatus.serviceUnavailable;
+          await response.close();
+          return;
+        }
         final buffer = StringBuffer()
           ..writeln('#EXTM3U')
           ..writeln('#EXT-X-VERSION:7')
@@ -46,6 +57,15 @@ class _FakeCdn {
         final name = path.substring(path.lastIndexOf('/') + 1);
         final seq = int.tryParse(name.replaceAll('.m4s', ''));
         segmentHits++;
+        if (seq == heldSegment) {
+          response
+            ..statusCode = heldStatus
+            ..add([0, 0, 8, 0]);
+          await response.flush();
+          heldResponses.add(response);
+          if (!heldRequest.isCompleted) heldRequest.complete();
+          return;
+        }
         timeshiftParams.add(request.uri.queryParameters['tmshift'] ?? '');
         if (seq == null || seq > liveSeq || seq < liveSeq - 4000) {
           response.statusCode = HttpStatus.notFound;
@@ -61,6 +81,9 @@ class _FakeCdn {
   }
 
   Future<void> stop() async {
+    for (final response in heldResponses) {
+      await response.close().catchError((Object _) {});
+    }
     await _server?.close(force: true);
     _server = null;
   }
@@ -140,6 +163,62 @@ void main() {
         client.close(force: true);
       }
     }
+
+    for (final status in [HttpStatus.ok, HttpStatus.notFound]) {
+      test(
+        'a stalled $status response body falls back to a compatible CDN',
+        () async {
+          final alternate = _FakeCdn(liveSeq: cdn.liveSeq);
+          await alternate.start();
+          final proxy = LiveTimeshiftServer(
+            roomId: roomId + 1000000,
+            urls: [cdn.playlistUrl, alternate.playlistUrl],
+            requestTimeout: const Duration(milliseconds: 150),
+          );
+          try {
+            expect(await proxy.start(), isTrue);
+            final target = cdn.liveSeq - 3;
+            cdn
+              ..heldSegment = target
+              ..heldStatus = status;
+            final result = await get(
+              'http://127.0.0.1:${Uri.parse(proxy.playlistUrl).port}/$target.m4s',
+            ).timeout(const Duration(seconds: 3));
+            expect(result.$1, 200);
+            expect(result.$2.length, 2048);
+            expect(cdn.heldRequest.isCompleted, isTrue);
+            expect(alternate.segmentHits, greaterThan(0));
+          } finally {
+            cdn.heldSegment = null;
+            await proxy.dispose();
+            await alternate.stop();
+          }
+        },
+      );
+    }
+
+    test('a lagging backup cannot roll back the active timeline', () async {
+      final alternate = _FakeCdn(liveSeq: cdn.liveSeq - 28944);
+      await alternate.start();
+      server.addSources([alternate.playlistUrl]);
+      final before = server.liveSeq;
+      try {
+        cdn.failPlaylist = true;
+        await Future<void>.delayed(const Duration(milliseconds: 2600));
+        expect(server.liveSeq, before);
+        alternate.liveSeq = before + 3;
+        await Future<void>.delayed(const Duration(milliseconds: 2600));
+        expect(server.liveSeq, before + 3);
+      } finally {
+        await alternate.stop();
+      }
+    });
+
+    test('the active source can announce a genuine backward reset', () async {
+      cdn.liveSeq -= 28944;
+      await Future<void>.delayed(const Duration(milliseconds: 2600));
+      expect(server.liveSeq, cdn.liveSeq);
+    });
 
     test('用 refetch 的 MEDIA-SEQUENCE 校准直播 seq', () {
       expect(server.liveSeq, 527721338);
