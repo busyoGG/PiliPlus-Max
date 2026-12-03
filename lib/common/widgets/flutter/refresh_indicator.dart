@@ -318,6 +318,10 @@ class RefreshIndicatorState extends State<RefreshIndicator>
         (notification is ScrollStartNotification &&
             notification.dragDetails != null) ||
         (notification is ScrollUpdateNotification &&
+            notification.dragDetails != null) ||
+        // Clamping physics reports a pull at the leading edge as overscroll,
+        // without a ScrollUpdate. It is still a direct user drag.
+        (notification is OverscrollNotification &&
             notification.dragDetails != null);
     final isValidatedDirectionNotification =
         widget.requireInitialDownwardDrag &&
