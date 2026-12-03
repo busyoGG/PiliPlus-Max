@@ -64,6 +64,9 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
         controller: controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          SliverToBoxAdapter(
+            child: SizedBox(height: HomeHeaderOverlay.insetOf(context)),
+          ),
           _buildFollow(theme),
           if (controller.showPgcTimeline)
             SliverToBoxAdapter(
@@ -257,8 +260,8 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
 
   Widget _buildRcmdTitle(ThemeData theme) => SliverToBoxAdapter(
     child: Padding(
-      padding: EdgeInsets.only(
-        top: 10 + HomeHeaderOverlay.insetOf(context),
+      padding: const EdgeInsets.only(
+        top: 10,
         bottom: 10,
         left: 16,
         right: 10,
