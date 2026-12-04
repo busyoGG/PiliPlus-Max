@@ -1104,6 +1104,21 @@ class VideoDetailController extends GetxController
     return Duration(milliseconds: progress);
   }
 
+  @protected
+  Future<LoadingState<PlayUrlModel>> requestVideoUrl() => VideoHttp.videoUrl(
+    cid: cid.value,
+    qn: (ConnectivityUtils.lastIsWiFi ?? true)
+        ? Pref.defaultVideoQa
+        : Pref.defaultVideoQaCellular,
+    bvid: bvid,
+    epid: epId,
+    seasonId: seasonId,
+    tryLook: plPlayerController.tryLook,
+    videoType: _actualVideoType ?? videoType,
+    language: currLang.value,
+    voiceBalance: plPlayerController.enableAudioNormalization,
+  );
+
   // 视频链接
   /// TODO: merge [DownloadHttp.getVideoUrl].
   Future<void> queryVideoUrl({
@@ -1128,8 +1143,14 @@ class VideoDetailController extends GetxController
     logStartup('query.begin');
     try {
       _restoreLocalSteinProgressIfNeeded();
-      if (!isPageActive) {
-        isQuerying = false;
+      final queryMedia = (bvid, cid.value, epId);
+      bool isCurrentQuery() =>
+          _startupActiveQuery == queryId &&
+          queryMedia == (bvid, cid.value, epId) &&
+          isPageActive &&
+          !_exiting &&
+          !_routeLeaving;
+      if (!isCurrentQuery()) {
         logStartup('query.skip.inactive');
         return;
       }
@@ -1137,24 +1158,21 @@ class VideoDetailController extends GetxController
         querySponsorBlock(bvid: bvid, cid: cid.value);
       }
       // 播放地址请求不依赖网络类型，先发出去，省掉一次串行等待。
-      final urlFuture = VideoHttp.videoUrl(
-        cid: cid.value,
-        qn: (ConnectivityUtils.lastIsWiFi ?? true)
-            ? Pref.defaultVideoQa
-            : Pref.defaultVideoQaCellular,
-        bvid: bvid,
-        epid: epId,
-        seasonId: seasonId,
-        tryLook: plPlayerController.tryLook,
-        videoType: _actualVideoType ?? videoType,
-        language: currLang.value,
-        voiceBalance: plPlayerController.enableAudioNormalization,
-      );
+      final urlFuture = requestVideoUrl();
+      final connectivityFuture = _initialVideoQualitySelected
+          ? null
+          : ConnectivityUtils.isWiFi;
+      logStartup('query.http.wait');
+      final result = await urlFuture;
+      if (!isCurrentQuery()) {
+        logStartup('query.skip.superseded', {'queryId': queryId});
+        return;
+      }
       if (!_initialVideoQualitySelected) {
-        _initialVideoQualitySelected = true;
-
         logStartup('query.connectivity.wait');
-        final isWiFi = await ConnectivityUtils.isWiFi;
+        final isWiFi = await connectivityFuture!;
+        if (!isCurrentQuery()) return;
+        _initialVideoQualitySelected = true;
         logStartup('query.connectivity.ready', {'isWiFi': isWiFi});
         _videoQualityOnWiFi = isWiFi;
 
@@ -1182,9 +1200,6 @@ class VideoDetailController extends GetxController
               ? Pref.defaultAudioQa
               : Pref.defaultAudioQaCellular;
       }
-
-      logStartup('query.http.wait');
-      final result = await urlFuture;
 
       logStartup('query.http.result', {
         'resultType': result.runtimeType.toString(),
@@ -1246,7 +1261,6 @@ class VideoDetailController extends GetxController
           logStartup('query.init.wait', {'format': 'durl'});
           await _initPlayerIfNeeded(autoFullScreenFlag);
           logStartup('query.init.returned', {'format': 'durl'});
-          isQuerying = false;
           return;
         }
         if (data.dash == null) {
@@ -1257,7 +1271,6 @@ class VideoDetailController extends GetxController
           if (plPlayerController.isFullScreen.value) {
             plPlayerController.triggerFullScreen(status: false);
           }
-          isQuerying = false;
           return;
         }
         final List<VideoItem> videoList = data.dash!.video!;
@@ -1337,9 +1350,11 @@ class VideoDetailController extends GetxController
         // 转场动画还在跑的时候弹提示会抢帧，等路由转场结束再弹。
         _afterTransition(result.toast);
       }
-      isQuerying = false;
     } catch (error, stackTrace) {
-      if (_exiting || isClosed || _routeLeaving) {
+      if (_startupActiveQuery != queryId ||
+          _exiting ||
+          isClosed ||
+          _routeLeaving) {
         // 退出过程中的异常（请求取消等）不再上报，避免打断转场。
         logStartup('query.error.ignored');
         return;
@@ -1352,7 +1367,10 @@ class VideoDetailController extends GetxController
       rethrow;
     } finally {
       logStartup('query.end', {'queryId': queryId});
-      if (_startupActiveQuery == queryId) _startupActiveQuery = null;
+      if (_startupActiveQuery == queryId) {
+        _startupActiveQuery = null;
+        isQuerying = false;
+      }
     }
   }
 
@@ -1778,6 +1796,10 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    // A new episode must not be dropped behind the previous URL/open request.
+    // Old completions may no longer publish URLs or clear the new busy state.
+    _startupActiveQuery = null;
+    isQuerying = false;
     if (isFileSource) {
       cacheLocalProgress();
     }
