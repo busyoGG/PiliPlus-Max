@@ -4187,9 +4187,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         position,
       );
       try {
-        if (isSeek) {
-          /// 拖动进度条调节时，不等待第一帧，防止抖动
-          await player?.stream.buffer.first;
+        /// 播放器尚未就绪（正在缓冲或还没有缓冲数据）时等待首个缓冲事件；
+        /// 稳定播放时 demuxer-cache-time 要数秒才变化一次，无条件等待
+        /// 会让评论区时间点、快进快退等跳转迟迟不生效。
+        if (isSeek &&
+            player != null &&
+            (player.state.buffering || player.state.buffer == Duration.zero)) {
+          await player.stream.buffer.first;
         }
         danmakuController?.clear();
         await player?.seek(position);
