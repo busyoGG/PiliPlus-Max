@@ -114,11 +114,11 @@ List<SettingsModel> get videoSettings => [
     onTap: _showVideoQaDialog,
   ),
   NormalModel(
-  title: '半屏默认画质',
-  leading: const Icon(Icons.picture_in_picture_alt_outlined),
-  getSubtitle: () =>
-      '当前画质：${VideoQuality.fromCode(Pref.defaultVideoQaHalfScreen).desc}',
-  onTap: _showHalfScreenVideoQaDialog,
+    title: '半屏默认画质',
+    leading: const Icon(Icons.picture_in_picture_alt_outlined),
+    getSubtitle: () =>
+        '当前画质：${VideoQuality.fromCode(Pref.defaultVideoQaHalfScreen).desc}',
+    onTap: _showHalfScreenVideoQaDialog,
   ),
   NormalModel(
     title: '蜂窝网络画质',
@@ -160,6 +160,13 @@ List<SettingsModel> get videoSettings => [
     leading: Icon(Icons.history_outlined),
     setKey: SettingBoxKey.liveTimeShift,
     defaultVal: true,
+  ),
+  const SwitchModel(
+    title: '隐身进入直播间',
+    subtitle: '进入直播间时不提示主播，主播不会收到进入通知',
+    leading: Icon(Icons.visibility_off_outlined),
+    setKey: SettingBoxKey.liveIncognitoEntry,
+    defaultVal: false,
   ),
   NormalModel(
     title: '首选解码格式',
@@ -251,8 +258,7 @@ List<SettingsModel> get videoSettings => [
   NormalModel(
     title: 'mpv 日志详细等级',
     leading: const Icon(Icons.manage_search_outlined),
-    getSubtitle: () =>
-        '当前：${_mpvLogLevelLabel(Pref.mpvLogLevel)}；新建播放器后生效',
+    getSubtitle: () => '当前：${_mpvLogLevelLabel(Pref.mpvLogLevel)}；新建播放器后生效',
     onTap: _showMpvLogLevelDialog,
   ),
   NormalModel(

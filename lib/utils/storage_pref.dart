@@ -1805,6 +1805,10 @@ abstract final class Pref {
   static bool get cachePlayInfo =>
       _setting.get(SettingBoxKey.cachePlayInfo, defaultValue: true);
 
+  /// 隐身进入直播间：进入时不上报进入动作，主播不收到进入提示。
+  static bool get liveIncognitoEntry =>
+      _setting.get(SettingBoxKey.liveIncognitoEntry, defaultValue: false);
+
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
 }

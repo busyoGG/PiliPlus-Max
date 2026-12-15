@@ -139,7 +139,18 @@ class LiveRoomController extends GetxController
     Future.wait(
       [queryLiveUrl(autoFullScreenFlag: true), queryLiveInfoH5()],
     ).whenComplete(_initLiveTraceIfNeeded);
-    if (heartbeat.isLogin && !Pref.historyPause) {
+    reportRoomEntry();
+  }
+
+  /// 进入直播间是否上报「进入直播间」：未登录、暂停历史上报或开启
+  /// 「隐身进入直播间」时不上报，主播端收不到进入提示。
+  bool get shouldReportRoomEntry =>
+      Accounts.heartbeat.isLogin &&
+      !Pref.historyPause &&
+      !Pref.liveIncognitoEntry;
+
+  void reportRoomEntry() {
+    if (shouldReportRoomEntry) {
       VideoHttp.roomEntryAction(roomId: roomId);
     }
   }

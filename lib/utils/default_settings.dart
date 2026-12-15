@@ -31,7 +31,8 @@ const Map<String, Object> defaultSettingValues = {
   'continuePlayInBackground': false,
   'coverFullscreenTransitionWithBlack': false,
   'customColor': 13,
-  'customMpvOptions': '--dscale=ewa_robidoux\n'
+  'customMpvOptions':
+      '--dscale=ewa_robidoux\n'
       '--scale=ewa_robidoux\n'
       '--cscale=ewa_robidoux\n'
       '--deband-grain=0\n'
@@ -114,6 +115,7 @@ const Map<String, Object> defaultSettingValues = {
   'historyArchiveIntervalDays': 7,
   'liveQualityCellular': 10000,
   'liveTimeShift': true,
+  'liveIncognitoEntry': false,
   'uiBlur': 1,
   'uiBlurEnabled': true,
   'longPressSpeedToastVerticalPercent': 26.0,
